@@ -349,6 +349,117 @@ ok(p3.includedBets === expected.unique - expected.byCurrency.GC, 'perf: pipeline
 console.log('\n  Timings (ms): readJson=' + t.readJson + ' parseJson=' + t.parseJson + ' dedupe=' + t.dedupeJson +
   ' gunzip=' + t.gunzip + ' gunzip+parse=' + t.gunzipParse + ' zipDeflate=' + t.zipDeflate + ' zipStored=' + t.zipStored);
 
+/* ------------------------------------ T9: sportsbook/Pikkit CSV + filing */
+section('T9 · Sportsbook / Pikkit CSV auto-detection, statuses, USD default, platforms, filing comparison');
+
+const pikkitCsv = `bet_id,time_placed,time_settled,sportsbook,amount,to_win,profit,status,result,event
+P-1,2026-02-01 10:00:00,2026-02-01 13:00:00,DraftKings,100,150,150,Settled,Won,NFL Moneyline
+P-2,2026-02-02 10:00:00,2026-02-02 13:00:00,FanDuel,50,100,-50,Settled,Lost,NBA Spread
+P-3,2026-02-03 10:00:00,2026-02-03 13:00:00,BetMGM,20,18,0,Settled,Push,Parlay
+P-4,2026-02-04 10:00:00,,PrizePicks,10,9,,Void,,Pickem
+P-5,2026-02-05 10:00:00,,DraftKings,25,20,,Pending,,NFL
+P-6,2026-02-06 10:00:00,,FanDuel,30,25,,Cancelled,,NBA
+P-7,2026-02-07 10:00:00,2026-02-07 13:00:00,Underdog,40,0,36,Won,,MLB
+`;
+const pkb = CL.parseTextToBets('pikkit-export.csv', pikkitCsv, {});
+eq(pkb.stats.format, 'pikkit', 'Pikkit CSV auto-detected as pikkit');
+ok(CL.mappingComplete(pkb.stats.mapping), 'Pikkit CSV: mapping complete without payout column (uses to_win/profit)');
+eq(pkb.stats.valid, 4, 'Pikkit CSV: 4 settled/won/lost/push bets included');
+eq(pkb.stats.skipped, 3, 'Pikkit CSV: Pending + Void + Cancelled excluded');
+eq(pkb.stats.skippedReasons.pending, 1, 'Pikkit CSV: pending skipped count');
+eq(pkb.stats.skippedReasons.void, 1, 'Pikkit CSV: void skipped count');
+eq(pkb.stats.skippedReasons.cancelled, 1, 'Pikkit CSV: cancelled skipped count');
+eq(pkb.stats.invalid, 0, 'Pikkit CSV: skipped statuses are not counted as invalid rows');
+ok(pkb.bets.every(b => b.currency === 'USD'), 'Pikkit CSV: defaults to USD with no currency column');
+eq(pkb.bets.find(b => b.id === 'P-1').payout, 250, 'Pikkit Won: payout = stake + profit/to_win');
+eq(pkb.bets.find(b => b.id === 'P-2').payout, 0, 'Pikkit Lost: payout 0');
+eq(pkb.bets.find(b => b.id === 'P-3').payout, 20, 'Pikkit Push: stake returned');
+eq(pkb.bets.find(b => b.id === 'P-7').payout, 76, 'Pikkit Won without payout column: 40 stake + 36 profit');
+eq(pkb.bets.find(b => b.id === 'P-1').platform, 'Pikkit / DraftKings', 'Pikkit platform attribution: Pikkit / DraftKings');
+eq(pkb.bets.find(b => b.id === 'P-2').platform, 'Pikkit / FanDuel', 'Pikkit platform attribution: Pikkit / FanDuel');
+eq(pkb.bets.find(b => b.id === 'P-7').platform, 'Pikkit / Underdog', 'Pikkit platform attribution: Pikkit / Underdog');
+
+const dkCsv = `Bet ID,Date,Bet Type,Stake,Payout,Status,Sport
+DK-1,2026-03-01 12:00:00,Moneyline,100,180,Won,NFL
+DK-2,2026-03-02 12:00:00,Spread,50,0,Lost,NBA
+DK-3,2026-03-03 12:00:00,Total,20,20,Push,MLB
+DK-4,2026-03-04 12:00:00,Parlay,10,90,Pending,NHL
+`;
+const dkb = CL.parseTextToBets('DraftKings-bet-history.csv', dkCsv, {});
+eq(dkb.stats.format, 'sportsbook', 'DraftKings CSV auto-detected as sportsbook');
+eq(dkb.stats.valid, 3, 'DraftKings CSV: 3 settled bets');
+eq(dkb.stats.skipped, 1, 'DraftKings CSV: one pending bet skipped');
+eq(dkb.stats.skippedReasons.pending, 1, 'DraftKings CSV: pending count');
+ok(dkb.bets.every(b => b.currency === 'USD' && b.platform === 'DraftKings'), 'DraftKings CSV: USD default + DraftKings attribution');
+eq(dkb.bets.find(b => b.id === 'DK-1').payout, 180, 'DraftKings Won payout');
+eq(dkb.bets.find(b => b.id === 'DK-2').payout, 0, 'DraftKings Lost payout');
+eq(dkb.bets.find(b => b.id === 'DK-3').payout, 20, 'DraftKings Push payout');
+
+const mgmCsv = `Bet ID,Bet Date,Bet Type,Stake,Payout,Status
+M-1,2026-04-01 09:00:00,ML,25,45,Won
+M-2,2026-04-02 09:00:00,Spread,25,0,Lost
+M-3,2026-04-03 09:00:00,Total,25,,Void
+`;
+const mgmb = CL.parseTextToBets('betmgm_export.csv', mgmCsv, {});
+eq(mgmb.stats.format, 'sportsbook', 'BetMGM CSV auto-detected as sportsbook');
+eq(mgmb.stats.valid, 2, 'BetMGM CSV: 2 settled bets');
+eq(mgmb.stats.skipped, 1, 'BetMGM CSV: void skipped');
+eq(mgmb.stats.skippedReasons.void, 1, 'BetMGM CSV: void count');
+ok(mgmb.bets.every(b => b.currency === 'USD' && b.platform === 'BetMGM'), 'BetMGM CSV: USD default + BetMGM attribution');
+
+const ppCsv = `Entry ID,Entry Date,Entry Fee,Payout,Status,Platform
+PP-1,2026-05-01 12:00:00,20,45,Won,PrizePicks
+PP-2,2026-05-02 12:00:00,20,0,Lost,PrizePicks
+PP-3,2026-05-03 12:00:00,20,,Cancelled,PrizePicks
+`;
+const ppb = CL.parseTextToBets('prizepicks.csv', ppCsv, {});
+eq(ppb.stats.format, 'sportsbook', 'PrizePicks CSV auto-detected as sportsbook');
+eq(ppb.stats.valid, 2, 'PrizePicks CSV: 2 settled entries');
+eq(ppb.stats.skipped, 1, 'PrizePicks CSV: cancelled entry skipped');
+eq(ppb.stats.skippedReasons.cancelled, 1, 'PrizePicks CSV: cancelled count');
+eq(ppb.bets[0].wager, 20, 'PrizePicks CSV: Entry Fee mapped to wager');
+eq(ppb.bets[0].payout, 45, 'PrizePicks CSV: Payout mapped');
+ok(ppb.bets.every(b => b.currency === 'USD' && b.platform === 'PrizePicks'), 'PrizePicks CSV: USD default + PrizePicks attribution');
+
+const pkRep = CL.compute(CL.dedupeBets(pkb.bets).bets, { method: 'session', gapMinutes: 30 });
+const pkG = pkRep.groups.find(g => g.currency === 'USD' && g.year === 2026);
+ok(!!pkG, 'Pikkit report: USD 2026 group exists');
+eq(pkG.grossWinnings, 186, 'Pikkit report: gross winnings 186');
+eq(pkG.grossLosses, 50, 'Pikkit report: gross losses 50');
+eq(pkG.standardDeductible2026, 0, 'Filing 2026: standard deduction allows $0 gambling losses');
+eq(pkG.standardTaxable2026, 186, 'Filing 2026: standard deduction taxes 100% of gross winnings');
+eq(pkG.itemizedDeductible2026, 45, 'Filing 2026: itemized deductible = 90% of losses (45)');
+eq(pkG.itemizedTaxable2026, 141, 'Filing 2026: itemized taxable = winnings - deductible (141)');
+ok(pkRep.platforms.some(p => p.platform === 'Pikkit / DraftKings' && p.currency === 'USD' && p.bets === 1), 'Platform breakdown: Pikkit / DraftKings USD row');
+ok(pkRep.platforms.some(p => p.platform === 'Pikkit / FanDuel' && p.currency === 'USD' && p.bets === 1), 'Platform breakdown: Pikkit / FanDuel USD row');
+ok(pkRep.platforms.reduce((a, p) => a + p.bets, 0) === pkRep.includedBets, 'Platform breakdown: bet counts sum to included bets');
+
+const stdEven = CL.compute(even, { method: 'session', gapMinutes: 30 }).groups[0];
+eq(stdEven.grossWinnings, 100, 'Filing invariant fixture: gross winnings 100');
+eq(stdEven.grossLosses, 100, 'Filing invariant fixture: gross losses 100');
+eq(stdEven.standardDeductible2026, 0, 'Filing invariant: standard deductible 0');
+eq(stdEven.standardTaxable2026, 100, 'Filing invariant: standard taxable 100');
+eq(stdEven.itemizedDeductible2026, 90, 'Filing invariant: itemized deductible 90');
+eq(stdEven.itemizedTaxable2026, 10, 'Filing invariant: itemized taxable 10');
+eq(stdEven.standardTaxable2026 - stdEven.itemizedTaxable2026, 90, 'Filing invariant: standard taxable - itemized taxable = itemized deductible');
+ok(rep.groups.every(g => g.standardDeductible2026 === 0 && g.standardTaxable2026 === g.grossWinnings), 'Filing invariant: all 50k groups standard taxable = gross winnings');
+ok(rep.groups.every(g => g.itemizedDeductible2026 === g.deductible2026 && g.itemizedTaxable2026 === g.taxable2026), 'Filing invariant: itemized fields equal 2026 90% cap fields');
+ok(rep.groups.every(g => Math.abs((g.standardTaxable2026 - g.itemizedTaxable2026) - g.itemizedDeductible2026) < 1e-6), 'Filing invariant: standard minus itemized taxable = itemized deductible');
+ok(rep.groups.every(g => g.standardTaxable2026 >= g.itemizedTaxable2026 - 1e-9), 'Filing invariant: standard taxable never below itemized taxable');
+
+ok(rep.platforms.some(p => p.platform === 'Stake' && p.currency === 'USDT'), 'Platform breakdown: Stake USDT row');
+ok(rep.platforms.some(p => p.platform === 'Stake.us' && p.currency === 'SC'), 'Platform breakdown: Stake.us SC row');
+ok(rep.platforms.reduce((a, p) => a + p.bets, 0) === rep.includedBets, 'Platform breakdown: 50k platform counts sum to included bets');
+ok(rep.platforms.every(p => p.currency.indexOf('+') < 0), 'Platform breakdown: no cross-currency platform rows');
+
+const mixRaw = CL.generateMixedSample();
+const mixRep = CL.compute(CL.dedupeBets(mixRaw).bets, {});
+ok(mixRep.groups.some(g => g.currency === 'USD' && g.year === 2026), 'Mixed sample: USD 2026 group exists');
+ok(mixRep.groups.some(g => g.currency === 'USDT' || g.currency === 'BTC' || g.currency === 'SC'), 'Mixed sample: crypto groups still exist');
+ok(mixRep.platforms.some(p => p.platform === 'Pikkit / DraftKings' && p.currency === 'USD'), 'Mixed sample: Pikkit / DraftKings platform row');
+ok(mixRep.platforms.some(p => p.platform === 'PrizePicks' && p.currency === 'USD'), 'Mixed sample: PrizePicks platform row');
+ok(mixRep.groups.every(g => g.standardTaxable2026 >= g.itemizedTaxable2026 - 1e-9), 'Mixed sample: filing invariants hold');
+
 /* --------------------------------------------------------------- summary */
 console.log('\n==================================================');
 console.log('RESULT: ' + pass + ' passed, ' + fail + ' failed');

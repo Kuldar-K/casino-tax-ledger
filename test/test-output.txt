@@ -1,4 +1,30 @@
 
+> casino-tax-ledger-mvp@1.1.0 test
+> node test/gen.mjs && node test/run-tests.mjs
+
+{
+  "rows": 52000,
+  "unique": 49960,
+  "duplicates": 2037,
+  "invalid": 3,
+  "byCurrency": {
+    "USDT": 28077,
+    "BTC": 9667,
+    "SC": 7364,
+    "GC": 4852
+  },
+  "files": [
+    "archive_deflate.zip 1204.1KB",
+    "archive_full.json 10619.9KB",
+    "archive_full.json.gz 1016.8KB",
+    "archive_nested_gz.zip 238.6KB",
+    "archive_stored.zip 10625.8KB",
+    "expected.json 1.2KB",
+    "opaque_headers.csv 4.3KB",
+    "rainbet_style.csv 29.2KB"
+  ]
+}
+
 == Runtime
   PASS  DecompressionStream available in this runtime
   PASS  parsers.js has no IndexedDB dependency (Node env)
@@ -141,7 +167,7 @@
   PASS  Rainbet-style CSV: Currency auto-detected  — got 3, expected 3
   PASS  Rainbet-style CSV: mixed currencies preserved (BTC vs USDT)
   PASS  Rainbet-style CSV: grouped by currency separately
-  PASS  opaque CSV: auto-detect correctly refuses and asks for mapping  — {"date":-1,"wager":-1,"payout":-1,"currency":4,"game":-1,"id":-1}
+  PASS  opaque CSV: auto-detect correctly refuses and asks for mapping  — {"date":0,"wager":-1,"payout":-1,"currency":4,"game":-1,"id":5,"status":-1,"result":-1,"platform":-1,"profit":-1,"toWin":-1}
   PASS  opaque CSV: manual mapping parses 120 bets  — got 120, expected 120
   PASS  opaque CSV: id column honoured  — got G-1, expected G-1
   PASS  opaque CSV: all rows well-formed
@@ -158,12 +184,80 @@
   PASS  sample: Koinly export works end-to-end  — 189 rows
 
 == T8 · Performance and memory on 50k bets (Node v19.7.0)
-  JSON parse+dedupe+compute+koinly: 165 ms · heap delta 32.3 MB · bets 45108
-  PASS  perf: full pipeline on 50k bets under 3 s  — 165 ms
+  JSON parse+dedupe+compute+koinly: 195 ms · heap delta 20.7 MB · bets 45108
+  PASS  perf: full pipeline on 50k bets under 3 s  — 195 ms
   PASS  perf: pipeline output is still correct
 
-  Timings (ms): readJson=8 parseJson=141 dedupe=29 gunzip=99 gunzip+parse=120 zipDeflate=291 zipStored=135
+  Timings (ms): readJson=15 parseJson=148 dedupe=12 gunzip=126 gunzip+parse=158 zipDeflate=348 zipStored=144
+
+== T9 · Sportsbook / Pikkit CSV auto-detection, statuses, USD default, platforms, filing comparison
+  PASS  Pikkit CSV auto-detected as pikkit  — got pikkit, expected pikkit
+  PASS  Pikkit CSV: mapping complete without payout column (uses to_win/profit)
+  PASS  Pikkit CSV: 4 settled/won/lost/push bets included  — got 4, expected 4
+  PASS  Pikkit CSV: Pending + Void + Cancelled excluded  — got 3, expected 3
+  PASS  Pikkit CSV: pending skipped count  — got 1, expected 1
+  PASS  Pikkit CSV: void skipped count  — got 1, expected 1
+  PASS  Pikkit CSV: cancelled skipped count  — got 1, expected 1
+  PASS  Pikkit CSV: skipped statuses are not counted as invalid rows  — got 0, expected 0
+  PASS  Pikkit CSV: defaults to USD with no currency column
+  PASS  Pikkit Won: payout = stake + profit/to_win  — got 250, expected 250
+  PASS  Pikkit Lost: payout 0  — got 0, expected 0
+  PASS  Pikkit Push: stake returned  — got 20, expected 20
+  PASS  Pikkit Won without payout column: 40 stake + 36 profit  — got 76, expected 76
+  PASS  Pikkit platform attribution: Pikkit / DraftKings  — got Pikkit / DraftKings, expected Pikkit / DraftKings
+  PASS  Pikkit platform attribution: Pikkit / FanDuel  — got Pikkit / FanDuel, expected Pikkit / FanDuel
+  PASS  Pikkit platform attribution: Pikkit / Underdog  — got Pikkit / Underdog, expected Pikkit / Underdog
+  PASS  DraftKings CSV auto-detected as sportsbook  — got sportsbook, expected sportsbook
+  PASS  DraftKings CSV: 3 settled bets  — got 3, expected 3
+  PASS  DraftKings CSV: one pending bet skipped  — got 1, expected 1
+  PASS  DraftKings CSV: pending count  — got 1, expected 1
+  PASS  DraftKings CSV: USD default + DraftKings attribution
+  PASS  DraftKings Won payout  — got 180, expected 180
+  PASS  DraftKings Lost payout  — got 0, expected 0
+  PASS  DraftKings Push payout  — got 20, expected 20
+  PASS  BetMGM CSV auto-detected as sportsbook  — got sportsbook, expected sportsbook
+  PASS  BetMGM CSV: 2 settled bets  — got 2, expected 2
+  PASS  BetMGM CSV: void skipped  — got 1, expected 1
+  PASS  BetMGM CSV: void count  — got 1, expected 1
+  PASS  BetMGM CSV: USD default + BetMGM attribution
+  PASS  PrizePicks CSV auto-detected as sportsbook  — got sportsbook, expected sportsbook
+  PASS  PrizePicks CSV: 2 settled entries  — got 2, expected 2
+  PASS  PrizePicks CSV: cancelled entry skipped  — got 1, expected 1
+  PASS  PrizePicks CSV: cancelled count  — got 1, expected 1
+  PASS  PrizePicks CSV: Entry Fee mapped to wager  — got 20, expected 20
+  PASS  PrizePicks CSV: Payout mapped  — got 45, expected 45
+  PASS  PrizePicks CSV: USD default + PrizePicks attribution
+  PASS  Pikkit report: USD 2026 group exists
+  PASS  Pikkit report: gross winnings 186  — got 186, expected 186
+  PASS  Pikkit report: gross losses 50  — got 50, expected 50
+  PASS  Filing 2026: standard deduction allows $0 gambling losses  — got 0, expected 0
+  PASS  Filing 2026: standard deduction taxes 100% of gross winnings  — got 186, expected 186
+  PASS  Filing 2026: itemized deductible = 90% of losses (45)  — got 45, expected 45
+  PASS  Filing 2026: itemized taxable = winnings - deductible (141)  — got 141, expected 141
+  PASS  Platform breakdown: Pikkit / DraftKings USD row
+  PASS  Platform breakdown: Pikkit / FanDuel USD row
+  PASS  Platform breakdown: bet counts sum to included bets
+  PASS  Filing invariant fixture: gross winnings 100  — got 100, expected 100
+  PASS  Filing invariant fixture: gross losses 100  — got 100, expected 100
+  PASS  Filing invariant: standard deductible 0  — got 0, expected 0
+  PASS  Filing invariant: standard taxable 100  — got 100, expected 100
+  PASS  Filing invariant: itemized deductible 90  — got 90, expected 90
+  PASS  Filing invariant: itemized taxable 10  — got 10, expected 10
+  PASS  Filing invariant: standard taxable - itemized taxable = itemized deductible  — got 90, expected 90
+  PASS  Filing invariant: all 50k groups standard taxable = gross winnings
+  PASS  Filing invariant: itemized fields equal 2026 90% cap fields
+  PASS  Filing invariant: standard minus itemized taxable = itemized deductible
+  PASS  Filing invariant: standard taxable never below itemized taxable
+  PASS  Platform breakdown: Stake USDT row
+  PASS  Platform breakdown: Stake.us SC row
+  PASS  Platform breakdown: 50k platform counts sum to included bets
+  PASS  Platform breakdown: no cross-currency platform rows
+  PASS  Mixed sample: USD 2026 group exists
+  PASS  Mixed sample: crypto groups still exist
+  PASS  Mixed sample: Pikkit / DraftKings platform row
+  PASS  Mixed sample: PrizePicks platform row
+  PASS  Mixed sample: filing invariants hold
 
 ==================================================
-RESULT: 142 passed, 0 failed
+RESULT: 208 passed, 0 failed
 ALL TESTS PASSED
