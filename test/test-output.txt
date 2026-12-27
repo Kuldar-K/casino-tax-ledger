@@ -1,0 +1,169 @@
+
+== Runtime
+  PASS  DecompressionStream available in this runtime
+  PASS  parsers.js has no IndexedDB dependency (Node env)
+
+== T0 · Pure-JS raw DEFLATE fallback vs zlib (stored / fixed / dynamic Huffman)
+  PASS  inflateRawJS round-trips zlib level 0 (stored) across 3 payloads
+  PASS  inflateRawJS round-trips zlib level 1 (fast) across 3 payloads
+  PASS  inflateRawJS round-trips zlib level 6 (default) across 3 payloads
+  PASS  inflateRawJS round-trips zlib level 9 (max) across 3 payloads
+  PASS  CL.inflate("deflate-raw") matches on this runtime
+
+== T1 · 50k archive: JSON, JSON.GZ, ZIP(deflate), ZIP(stored), ZIP(nested .json.gz)
+  PASS  JSON: valid rows parsed (unique + duplicates)  — got 51997, expected 51997
+  PASS  JSON: duplicates removed  — got 2037, expected 2037
+  PASS  JSON: unique bets after dedupe  — got 49960, expected 49960
+  PASS  JSON: malformed rows skipped  — got 3, expected 3
+  PASS  JSON: output ids strictly unique
+  PASS  JSON: malformed rows not present
+  PASS  GZ: decompressed to one payload
+  PASS  GZ: same unique count as JSON  — got 49960, expected 49960
+  PASS  ZIP(deflate): 60 daily files expanded  — got 60, expected 60
+  PASS  ZIP(deflate): unique count matches JSON  — got 49960, expected 49960
+  PASS  ZIP(deflate): duplicate count matches JSON  — got 2037, expected 2037
+  PASS  ZIP(stored): unique count matches JSON  — got 49960, expected 49960
+  PASS  ZIP(nested .json.gz): 12 gz entries expanded and parsed  — 10404 unique
+  PASS  ZIP(nested .json.gz): only its own 12 days counted (no leakage)
+
+== T2 · Multi-currency grouping and Stake.us GC exclusion
+  PASS  GC bets excluded by default  — got 4852, expected 4852
+  PASS  included bets = unique − GC  — got 45108, expected 45108
+  PASS  GC toggle off → nothing excluded  — got 0, expected 0
+  PASS  GC toggle off → all unique bets included  — got 49960, expected 49960
+  PASS  sum of group bet counts equals included bets  — got 45108, expected 45108
+  PASS  group 2025|USDT: bet count  — got 14790, expected 14790
+  PASS  group 2025|USDT: wagered (tolerance 1e-6)  — got 90852.48, expected 90852.48
+  PASS  group 2025|USDT: payouts (tolerance 1e-6)  — got 139526.446178, expected 139526.446178
+  PASS  group 2025|USDT: net P&L (tolerance 1e-6)  — got 48673.966178, expected 48673.966178
+  PASS  group 2025|BTC: bet count  — got 5332, expected 5332
+  PASS  group 2025|BTC: wagered (tolerance 1e-6)  — got 5.861998, expected 5.861998
+  PASS  group 2025|BTC: payouts (tolerance 1e-6)  — got 8.190278, expected 8.190278
+  PASS  group 2025|BTC: net P&L (tolerance 1e-6)  — got 2.32828, expected 2.32828
+  PASS  group 2025|SC: bet count  — got 3750, expected 3750
+  PASS  group 2025|SC: wagered (tolerance 1e-6)  — got 4109.79, expected 4109.79
+  PASS  group 2025|SC: payouts (tolerance 1e-6)  — got 6501.619148, expected 6501.619148
+  PASS  group 2025|SC: net P&L (tolerance 1e-6)  — got 2391.829148, expected 2391.829148
+  PASS  group 2026|USDT: bet count  — got 13287, expected 13287
+  PASS  group 2026|USDT: wagered (tolerance 1e-6)  — got 82100.47, expected 82100.47
+  PASS  group 2026|USDT: payouts (tolerance 1e-6)  — got 116609.543075, expected 116609.543075
+  PASS  group 2026|USDT: net P&L (tolerance 1e-6)  — got 34509.073075, expected 34509.073075
+  PASS  group 2026|SC: bet count  — got 3614, expected 3614
+  PASS  group 2026|SC: wagered (tolerance 1e-6)  — got 3952.04, expected 3952.04
+  PASS  group 2026|SC: payouts (tolerance 1e-6)  — got 5751.905424, expected 5751.905424
+  PASS  group 2026|SC: net P&L (tolerance 1e-6)  — got 1799.865424, expected 1799.865424
+  PASS  group 2026|BTC: bet count  — got 4335, expected 4335
+  PASS  group 2026|BTC: wagered (tolerance 1e-6)  — got 4.755143, expected 4.755143
+  PASS  group 2026|BTC: payouts (tolerance 1e-6)  — got 7.904572, expected 7.904572
+  PASS  group 2026|BTC: net P&L (tolerance 1e-6)  — got 3.149429, expected 3.149429
+  PASS  no cross-currency rows exist (grouping is per currency)
+  PASS  GC absent from default groups
+
+== T3 · Hand-computed fixture: session method vs per-bet, gap and daily modes
+  PASS  fixture: bets  — got 6, expected 6
+  PASS  fixture(30m): 3 sessions  — got 3, expected 3
+  PASS  fixture: wagered  — got 650, expected 650
+  PASS  fixture: payouts  — got 850, expected 850
+  PASS  fixture: net P&L  — got 200, expected 200
+  PASS  fixture(30m, session): gross winnings 200  — got 200, expected 200
+  PASS  fixture(30m, session): gross losses 0  — got 0, expected 0
+  PASS  fixture(30m, session): 2026 taxable 200  — got 200, expected 200
+  PASS  fixture(per-bet): gross winnings 450 (150+300)  — got 450, expected 450
+  PASS  fixture(per-bet): gross losses 250 (100+50+100)  — got 250, expected 250
+  PASS  fixture(per-bet): 2025 deductible 250  — got 250, expected 250
+  PASS  fixture(per-bet): 2025 taxable 200  — got 200, expected 200
+  PASS  fixture(per-bet): 2026 deductible 225 (90% of 250)  — got 225, expected 225
+  PASS  fixture(per-bet): 2026 taxable 225  — got 225, expected 225
+  PASS  fixture(per-bet): 2026 extra taxable 25  — got 25, expected 25
+  PASS  fixture: per-bet comparison column always populated  — got 450, expected 450
+  PASS  gap 30m: two sessions → winnings 90  — got 90, expected 90
+  PASS  gap 30m: losses 10  — got 10, expected 10
+  PASS  gap 60m: one session → winnings 80  — got 80, expected 80
+  PASS  gap 60m: losses 0  — got 0, expected 0
+  PASS  gap 30m: 2 sessions  — got 2, expected 2
+  PASS  gap 60m: 1 session  — got 1, expected 1
+  PASS  daily boundary: gap mode merges 15-min gap across midnight  — got 1, expected 1
+  PASS  daily boundary: daily UTC mode splits at midnight  — got 2, expected 2
+  PASS  cross-year: split into 2025 and 2026 groups
+  PASS  cross-year: 2025 session count 1  — got 1, expected 1
+  PASS  cross-year: 2026 session count 1  — got 1, expected 1
+
+== T4 · 2026 90% cap, 2025 comparison, phantom taxable income
+  PASS  break-even: gross winnings 100  — got 100, expected 100
+  PASS  break-even: gross losses 100  — got 100, expected 100
+  PASS  break-even: net 0  — got 0, expected 0
+  PASS  break-even: 2025 deductible 100  — got 100, expected 100
+  PASS  break-even: 2025 taxable 0  — got 0, expected 0
+  PASS  break-even: 2026 deductible 90  — got 90, expected 90
+  PASS  break-even: 2026 taxable 10 (phantom)  — got 10, expected 10
+  PASS  break-even: extra taxable vs 2025 = 10  — got 10, expected 10
+  PASS  break-even: phantom flag set
+  PASS  loss-heavy: winnings 200  — got 200, expected 200
+  PASS  loss-heavy: losses 200  — got 200, expected 200
+  PASS  loss-heavy: 2026 taxable 20  — got 20, expected 20
+  PASS  win-heavy: winnings 900  — got 900, expected 900
+  PASS  win-heavy: losses 100  — got 100, expected 100
+  PASS  win-heavy: deductible 90 (90% of losses, below winnings)  — got 90, expected 90
+  PASS  win-heavy: taxable 810  — got 810, expected 810
+  PASS  win-heavy: 2025 taxable 800  — got 800, expected 800
+  PASS  win-heavy: extra 10  — got 10, expected 10
+  PASS  win-heavy: no phantom flag
+  PASS  no losses: deductible 0  — got 0, expected 0
+  PASS  no losses: taxable 300  — got 300, expected 300
+  PASS  invariant: deductible2026 ≤ min(90% losses, winnings) on 50k data
+  PASS  invariant: taxable2026 = winnings − deductible2026
+  PASS  invariant: net = winnings − losses (per group)
+  PASS  invariant: 2026 taxable never lower than 2025
+
+== T5 · Koinly Universal CSV: headers, dates, tags, reconciliation
+  PASS  Koinly header exactly matches live template (Tag singular)  — got Date,Sent Amount,Sent Currency,Received Amount,Received Currency,Fee Amount,Fee Currency,Tag,Description, expected Date,Sent Amount,Sent Currency,Received Amount,Received Currency,Fee Amount,Fee Currency,Tag,Description
+  PASS  Koinly: 9 columns
+  PASS  Koinly: first date is YYYY-MM-DD HH:mm:ss  — 2025-01-06 09:37:10
+  PASS  Koinly: every row starts with a valid UTC timestamp
+  PASS  Koinly standard: every row is tagged "realized gain" (Universal template spec)  — realized gain
+  PASS  Koinly: every row is exactly one of win (Received only) or loss (Sent only)  — 533 wins / 303 losses
+  PASS  Koinly: realized gain is used on both deposits (wins) and withdrawals (losses)
+  PASS  Koinly wins: deposit style — Received filled, Sent empty
+  PASS  Koinly losses: withdrawal style — Sent filled, Received empty
+  PASS  Koinly: signed row sum equals ledger net for every year×currency
+  PASS  Koinly: aggregation collapsed 40k+ bets into clean daily rows  — 836 rows
+  PASS  Koinly tax-free: losses tagged "lost", wins untagged  — |lost
+  PASS  Koinly tax-free: wins carry an empty tag
+  PASS  Koinly legacy: Label column name available
+  PASS  Koinly legacy: only the tag column name differs
+  PASS  fixture Koinly row: 200.00 USDT realized gain  — 2026-01-01 14:20:00,,,200.00,USDT,,,realized gain,"Casino net win 2026-01-01 (6 bets, 3 sessions in year)"
+
+== T6 · Rainbet-style CSV + opaque-header CSV mapper
+  PASS  Rainbet-style CSV: 600 bets parsed  — got 600, expected 600
+  PASS  Rainbet-style CSV: Date column auto-detected  — got 1, expected 1
+  PASS  Rainbet-style CSV: Bet Amount auto-detected as wager  — got 4, expected 4
+  PASS  Rainbet-style CSV: Payout auto-detected  — got 5, expected 5
+  PASS  Rainbet-style CSV: Currency auto-detected  — got 3, expected 3
+  PASS  Rainbet-style CSV: mixed currencies preserved (BTC vs USDT)
+  PASS  Rainbet-style CSV: grouped by currency separately
+  PASS  opaque CSV: auto-detect correctly refuses and asks for mapping  — {"date":-1,"wager":-1,"payout":-1,"currency":4,"game":-1,"id":-1}
+  PASS  opaque CSV: manual mapping parses 120 bets  — got 120, expected 120
+  PASS  opaque CSV: id column honoured  — got G-1, expected G-1
+  PASS  opaque CSV: all rows well-formed
+  PASS  CSV: quoted commas and quotes survive  — He said "hi", there
+  PASS  CSV: embedded newline survives
+
+== T7 · Built-in sample dataset (synthetic multi-currency + Stake.us GC)
+  PASS  sample: contains duplicate ids and they are removed  — 313 dupes
+  PASS  sample: GC present in raw data and excluded by default  — 350 GC bets
+  PASS  sample: USDT, BTC and SC ledgers exist
+  PASS  sample: 2026 USDT demonstrates phantom taxable income  — net -508.9345338 taxable 815.33525289
+  PASS  sample: 2026 USDT is net-negative yet taxable  — net -508.9345338 taxable 815.33525289
+  PASS  sample: spans 2025 as well as 2026
+  PASS  sample: Koinly export works end-to-end  — 189 rows
+
+== T8 · Performance and memory on 50k bets (Node v19.7.0)
+  JSON parse+dedupe+compute+koinly: 165 ms · heap delta 32.3 MB · bets 45108
+  PASS  perf: full pipeline on 50k bets under 3 s  — 165 ms
+  PASS  perf: pipeline output is still correct
+
+  Timings (ms): readJson=8 parseJson=141 dedupe=29 gunzip=99 gunzip+parse=120 zipDeflate=291 zipStored=135
+
+==================================================
+RESULT: 142 passed, 0 failed
+ALL TESTS PASSED

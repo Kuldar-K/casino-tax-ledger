@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Casino Tax Ledger — Bet Archive to Win/Loss Statement &amp; Koinly CSV (2026)</title>
+<meta name="description" content="Free, 100% local crypto casino tax ledger. Drop a Stake or Stake.us bet archive (.json, .json.gz, .zip) or any CSV to get a win/loss statement, the 2026 IRS 90% gambling-loss-cap estimate, and a Koinly-ready CSV. Nothing is uploaded.">
+<meta name="robots" content="index,follow,max-snippet:-1">
+<link rel="canonical" href="https://cryptogambling.best/tools/casino-tax-ledger/">
+<meta property="og:title" content="Casino Tax Ledger — free, private, 2026 90% rule ready">
+<meta property="og:description" content="Turn a Stake / Stake.us bet archive into a win/loss statement and a Koinly CSV. Runs entirely in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://cryptogambling.best/tools/casino-tax-ledger/">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#tool">Skip to the tool</a>
+
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">%</span>
+      <span>Casino Tax Ledger <em>by CryptoGambling.best</em></span>
+    </div>
+    <div class="topbar-right">
+      <span id="privacyPill" class="pill pill-ok" title="Files are read in this tab with the File API and Web Workers. No upload request is made.">100% Local — 0 bytes uploaded</span>
+      <button id="themeBtn" class="btn btn-ghost" type="button" aria-label="Toggle colour theme">Dark</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="hero">
+    <p class="eyebrow">Free tool · no account · no upload</p>
+    <h1>Casino Tax Ledger</h1>
+    <p class="lede">Drop your <strong>Stake / Stake.us bet archive</strong> (<code>.json</code>, <code>.json.gz</code> or <code>.zip</code>), a <strong>Rainbet CSV</strong>, or any CSV with a date, wager and payout. Get an IRS-style win/loss statement, the <strong>2026 90% loss-cap</strong> estimate, and a <strong>Koinly-ready CSV</strong> — computed in this browser tab.</p>
+    <p class="disclaimer" role="note"><strong>Educational tool — not tax or legal advice.</strong> Figures are estimates from the file you provide and depend on how a qualified preparer applies the rules to your facts. Verify with a CPA before filing. Rule source: IRS Publication 529 (12/2026) — “the deduction for gambling losses is limited to 90% of the losses and may not exceed gambling winnings.”</p>
+  </section>
+
+  <section id="tool" class="panel" aria-labelledby="toolH">
+    <h2 id="toolH" class="sr-only">Ledger tool</h2>
+
+    <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Drop casino archive files here or press Enter to browse">
+      <div class="dz-icon" aria-hidden="true">⇩</div>
+      <div class="dz-title">Drop your archive files here</div>
+      <div class="dz-sub">Stake / Stake.us <code>.json</code> · <code>.json.gz</code> · <code>.zip</code> of daily archives · Rainbet <code>.csv</code> · any mapped CSV</div>
+      <div class="dz-actions">
+        <label class="btn btn-primary" for="fileInput">Choose files</label>
+        <input id="fileInput" type="file" multiple accept=".json,.gz,.zip,.csv,.ndjson,.txt" class="sr-only">
+        <button id="sampleBtn" class="btn" type="button">Load realistic sample dataset</button>
+        <button id="clearBtn" class="btn btn-ghost" type="button">Clear</button>
+      </div>
+      <div id="fileStatus" class="file-status" aria-live="polite"></div>
+    </div>
+
+    <div id="mapper" class="mapper" hidden>
+      <h3>Map your CSV columns</h3>
+      <p class="hint" id="mapperFile"></p>
+      <div class="mapper-grid" id="mapperGrid"></div>
+      <div class="mapper-actions">
+        <label for="mapDefaultCurrency">Currency when the file has none</label>
+        <input id="mapDefaultCurrency" type="text" value="USDT" maxlength="12" spellcheck="false">
+        <button id="applyMapping" class="btn btn-primary" type="button">Apply mapping &amp; analyse</button>
+      </div>
+    </div>
+
+    <div class="settings" role="group" aria-label="Calculation settings">
+      <div class="field">
+        <span class="label">Gross figure method</span>
+        <div class="seg" role="radiogroup" aria-label="Method">
+          <button type="button" class="seg-btn is-on" id="mSession" role="radio" aria-checked="true">Session method</button>
+          <button type="button" class="seg-btn" id="mPerBet" role="radio" aria-checked="false">Per-bet method</button>
+        </div>
+        <span class="hint">Session nets each sit-down; per-bet counts every winning spin separately. Huge difference in “gross winnings”.</span>
+      </div>
+      <div class="field">
+        <label class="label" for="gapSel">Session break (inactivity)</label>
+        <select id="gapSel">
+          <option value="30" selected>30 minutes</option>
+          <option value="60">60 minutes</option>
+          <option value="day">Daily (UTC day change)</option>
+        </select>
+        <span class="hint">New session when the gap exceeds this. Sessions never cross a calendar year.</span>
+      </div>
+      <div class="field">
+        <label class="label" for="gcToggle">Stake.us Gold Coins (GC)</label>
+        <label class="switch"><input id="gcToggle" type="checkbox" checked><span class="slider"></span><span class="switch-txt">Exclude GC play-money bets</span></label>
+        <span class="hint" id="gcNote">Gold Coins are not cashable; Sweeps Cash (SC) is kept.</span>
+      </div>
+      <div class="field">
+        <label class="label" for="koinlyMode">Koinly export mode</label>
+        <select id="koinlyMode">
+          <option value="standard" selected>Standard (taxable) — realized gain tags</option>
+          <option value="taxfree">Gambling tax-free country — wins untagged, losses tagged “lost”</option>
+        </select>
+        <span class="hint">Koinly's Universal CSV spec maps <code>realized gain</code> on deposits and withdrawals to Realized P&amp;L automatically. Tax-free mode follows the gambling guide: losses <code>lost</code>, wins untagged.</span>
+      </div>
+      <div class="field">
+        <label class="label" for="tagCol">Koinly tag column</label>
+        <select id="tagCol">
+          <option value="Tag" selected>Tag (current Koinly template)</option>
+          <option value="Label">Label (legacy wording)</option>
+        </select>
+        <span class="hint">Koinly's live Universal template (checked 27 Dec 2026) uses a single column named “Tag”.</span>
+      </div>
+      <div class="field">
+        <label class="label" for="saveToggle">Local storage</label>
+        <label class="switch"><input id="saveToggle" type="checkbox"><span class="slider"></span><span class="switch-txt">Save locally in this browser</span></label>
+        <span class="hint">Stores your parsed bets in this browser's IndexedDB only. <button id="wipeBtn" class="linkish" type="button">Wipe local data</button></span>
+      </div>
+    </div>
+
+    <div class="statusline" aria-live="polite">
+      <span id="statusText">Waiting for a file — or press “Load realistic sample dataset”.</span>
+      <span class="netbadge" id="netBadge" title="fetch / XMLHttpRequest calls made by this tool since the page loaded">Network calls by this tool: 0</span>
+    </div>
+
+    <div id="results" hidden>
+      <div id="phantomBanner" class="callout callout-warn" hidden></div>
+      <div id="summaryCards" class="cards"></div>
+
+      <div class="tablewrap">
+        <h3 class="h3">Tax ledger by year and currency</h3>
+        <p class="hint" id="methodNote"></p>
+        <div class="scrollx">
+          <table class="ledger" id="ledgerTable">
+            <thead>
+              <tr>
+                <th>Year</th><th>Currency</th><th class="num">Bets</th><th class="num">Sessions</th>
+                <th class="num">Wagered</th><th class="num">Payouts</th><th class="num">Net P&amp;L</th>
+                <th class="num">Gross winnings</th><th class="num">Gross losses</th>
+                <th class="num">2026 deductible (90% cap)</th><th class="num">2026 taxable</th><th class="num">Extra vs 2025</th>
+                <th class="num">2025 deductible</th><th class="num">2025 taxable</th>
+              </tr>
+            </thead>
+            <tbody id="ledgerBody"></tbody>
+          </table>
+        </div>
+        <p class="hint" id="ledgerFoot"></p>
+      </div>
+
+      <div class="tablewrap" id="methodCompareWrap">
+        <h3 class="h3">Why session netting changes the numbers</h3>
+        <p class="hint">The same bets, two methods. Per-bet counts every winning bet as winnings and every losing bet as a loss; session netting counts the net result of each sit-down.</p>
+        <div class="scrollx">
+          <table class="ledger" id="compareTable">
+            <thead><tr><th>Year</th><th>Currency</th><th class="num">Session: gross winnings</th><th class="num">Session: gross losses</th><th class="num">Per-bet: gross winnings</th><th class="num">Per-bet: gross losses</th><th class="num">Per-bet inflation of gross winnings</th></tr></thead>
+            <tbody id="compareBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="exports" role="group" aria-label="Exports">
+        <button id="printBtn" class="btn" type="button">Print win/loss statement</button>
+        <button id="koinlyBtn" class="btn btn-primary" type="button">Download Koinly CSV</button>
+        <button id="detailBtn" class="btn" type="button">Download detailed CSV</button>
+        <button id="copyBtn" class="btn" type="button">Copy summary for Reddit / CPA</button>
+      </div>
+      <pre id="summaryBox" class="summarybox" hidden></pre>
+      <div id="runMeta" class="runmeta"></div>
+    </div>
+  </section>
+
+  <!-- ============================ SEO / helper content ============================ -->
+  <section class="content" id="how-archive">
+    <h2>How to download your Stake / Stake.us bet archive (.json.gz)</h2>
+    <ol>
+      <li>Sign in and open <strong>Transaction History → Game Archive</strong> (Stake.com: <em>Transactions → Game Archive</em>; Stake.us: <em>Transactions → Game Archive</em>).</li>
+      <li>Pick the currency and date range. Stake exports <strong>one JSON file per day</strong>; larger ranges come as a <code>.zip</code> of those daily files, and Stake.us typically hands you a <code>.json.gz</code>.</li>
+      <li>Download all the files for the tax year. Do not rename them — the parser does not care about names, only content.</li>
+      <li>Drop the <code>.json</code>, <code>.gz</code>, or <code>.zip</code> files here together. Overlapping days are de-duplicated on bet ID, so re-downloading a week you already have is harmless.</li>
+      <li>Each archive row looks like <code>{ id, store_id, user_id, data: { id, gameName, amount, payout, createdAt, currency } }</code> — <code>amount</code> is the wager and <code>payout</code> is what came back.</li>
+    </ol>
+    <p class="hint">Using Rainbet? Open <code>rainbet.com/bets</code>, choose the Casino tab, click <strong>Export as CSV</strong>, and drop that file here. For any other casino, export what you can and use the column mapper.</p>
+  </section>
+
+  <section class="content" id="how-90">
+    <h2>How the 2026 90% gambling loss rule works</h2>
+    <p>For 2025 and earlier, a US filer could deduct gambling losses up to the amount of gambling winnings. Starting with <strong>tax year 2026</strong>, IRS Publication 529 limits the deduction to <strong>90% of your losses</strong>, and it still can never exceed your winnings. Winnings and losses must be reported <em>separately</em> — you cannot net them into one number.</p>
+    <div class="formula">Deductible loss (2026) = min( 0.90 × Gross losses , Gross winnings )<br>Taxable gambling income (2026) = Gross winnings − Deductible loss (2026)</div>
+    <p><strong>Worked example.</strong> Gross winnings 5,000 and gross losses 5,000 (a break-even year). Under 2025 rules the deductible loss is 5,000 and taxable income is 0. Under the 2026 rule the deductible loss is 4,500, so <strong>500 of “phantom” taxable income</strong> remains even though the year netted to zero. The Ledger highlights this case automatically.</p>
+    <p class="hint">Why session netting matters: if you spun 10,000 times at 1 USDT and won 4,900 of those spins, per-bet counting reports roughly 9,800 of gross winnings and 9,900 of losses. Netting each session collapses that churn to the real result. Preparers differ on method — this tool shows both so you can discuss it with your CPA.</p>
+  </section>
+
+  <section class="content" id="how-koinly">
+    <h2>How to import into Koinly</h2>
+    <ol>
+      <li>In Koinly, add a <strong>custom wallet</strong> for the casino (Add wallets → search the casino → “custom wallet”).</li>
+      <li>Import your deposit and withdrawal history into that wallet as usual.</li>
+      <li>Download the <strong>Koinly CSV</strong> from this page and import it into the same wallet. It uses Koinly's Universal template headers: <code>Date, Sent Amount, Sent Currency, Received Amount, Received Currency, Fee Amount, Fee Currency, Tag, Description</code>, with timestamps as <code>YYYY-MM-DD HH:mm:ss</code> in UTC.</li>
+      <li>Wins are deposits and losses are withdrawals, both tagged <code>realized gain</code> — the CSV tag Koinly's Universal template documents for realized P&amp;L, which its importer maps to Realized P&amp;L on both sides. The export is aggregated per UTC day per currency, so 50,000 micro-bets become a few hundred clean rows.</li>
+      <li>If gambling is tax-free where you live, switch the export mode: wins are untagged and losses are tagged <code>lost</code>.</li>
+    </ol>
+    <p class="hint">Only USDT, BTC and similar tickers import cleanly as crypto. Sweeps Cash (SC) is a sweepstakes credit, not a coin — the CSV keeps the ticker <code>SC</code>; map it to your own accounting treatment or exclude it.</p>
+  </section>
+
+  <section class="content" id="privacy">
+    <h2>Privacy: what leaves this page</h2>
+    <p>Nothing. Files are read with the browser's File API, decompressed with the native <code>DecompressionStream</code> API, parsed in a Web Worker, and calculated in this tab. The page makes <strong>zero</strong> data requests after loading — the counter above the results shows <code>0</code> for every run. Optional local saving uses IndexedDB in your own browser; “Wipe local data” deletes it.</p>
+  </section>
+
+  <section class="content faq">
+    <h2>FAQ</h2>
+    <details><summary>Is this a substitute for a CPA?</summary><p>No. It is an educational calculator that organises the file you already have and estimates the 2026 rule. Confirm treatment, method and reporting with a qualified tax professional.</p></details>
+    <details><summary>Does it work with Stake.us sweepstakes play?</summary><p>Yes. Gold Coin (GC) bets are play-money and excluded by default; Sweeps Cash (SC) bets are kept. Toggle GC on if you want them in the statement.</p></details>
+    <details><summary>Why do my gross winnings look so much lower than per-bet totals?</summary><p>Because the default is the session method: a session that ends down is a loss, not a pile of individual “wins”. Switch to per-bet to see the raw figure — the comparison table shows both.</p></details>
+    <details><summary>Can I combine BTC and USDT in one total?</summary><p>No — and the tool never does. Every figure and export is grouped by calendar year and currency.</p></details>
+    <details><summary>Which Koinly tag values are correct?</summary><p>Koinly's Universal CSV specification documents <code>realized gain</code> as the CSV tag for realized P&amp;L, applied to both winning deposits and losing withdrawals. (The older gambling article names the UI labels “Realized profit” / “Realized loss”; those are interface labels, not CSV tag strings.) Koinly no longer calls the column “Label” — its current template calls it “Tag”, and both names are selectable here.</p></details>
+    <details><summary>Is there a limit on file size or bets?</summary><p>No artificial limit — only your device's memory. A 50,000-bet archive parses in well under a second on a typical laptop.</p></details>
+  </section>
+</main>
+
+<!-- Print-only statement -->
+<section id="printStatement" class="print-only" aria-hidden="true"></section>
+
+<footer class="wrap foot">
+  <p>Casino Tax Ledger is a free utility by CryptoGambling.best. Not affiliated with Stake, Stake.us, Rainbet or Koinly. No gambling services are offered here.</p>
+  <p class="hint">Educational tool — not tax or legal advice. Source of the rule: IRS Publication 529 (12/2026). Koinly column and tag guidance: Koinly Help Center, “Crypto casinos and gambling winnings” and “How to create a custom CSV file”.</p>
+</footer>
+
+<script src="parsers.js"></script>
+<script src="app.js"></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "name": "Casino Tax Ledger",
+      "applicationCategory": "FinanceApplication",
+      "operatingSystem": "Any (browser)",
+      "url": "https://cryptogambling.best/tools/casino-tax-ledger/",
+      "description": "Free client-side tool that converts a Stake or Stake.us bet archive (JSON, JSON.gz, ZIP) or CSV into a win/loss statement, a 2026 IRS 90% gambling-loss-cap estimate and a Koinly-ready CSV. Files never leave the browser.",
+      "isAccessibleForFree": true,
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "featureList": [
+        "Stake and Stake.us game archive import (JSON, JSON.gz, ZIP)",
+        "Rainbet CSV and generic CSV column mapper",
+        "Session method and per-bet method",
+        "2026 90% gambling loss cap estimate with 2025 comparison",
+        "Koinly Universal CSV export",
+        "Printable win/loss statement",
+        "No account, no upload, no transaction limit"
+      ],
+      "publisher": { "@type": "Organization", "name": "CryptoGambling.best", "url": "https://cryptogambling.best/" }
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        { "@type": "Question", "name": "Is the Casino Tax Ledger a substitute for a CPA?", "acceptedAnswer": { "@type": "Answer", "text": "No. It is an educational calculator that organises a casino bet archive and estimates the 2026 90% loss-cap rule. Confirm treatment and reporting with a qualified tax professional." } },
+        { "@type": "Question", "name": "Does it work with Stake.us sweepstakes play?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Gold Coin (GC) bets are play money and excluded by default, while Sweeps Cash (SC) bets are kept. GC can be included with a toggle." } },
+        { "@type": "Question", "name": "Why are gross winnings lower with the session method?", "acceptedAnswer": { "@type": "Answer", "text": "Session netting treats a sit-down that ends down as a single loss instead of many individual winning bets. Per-bet counts every winning bet as winnings. The tool shows both and the difference between them." } },
+        { "@type": "Question", "name": "Does the tool combine BTC and USDT totals?", "acceptedAnswer": { "@type": "Answer", "text": "No. Every calculation and export is grouped by calendar year and currency; different currencies are never summed together." } },
+        { "@type": "Question", "name": "Which Koinly tag values are used?", "acceptedAnswer": { "@type": "Answer", "text": "Wins are deposits tagged realized profit and losses are withdrawals tagged realized loss, matching Koinly's gambling guide. For tax-free jurisdictions a mode tags losses as lost and leaves wins untagged." } },
+        { "@type": "Question", "name": "Is there a file size or bet limit?", "acceptedAnswer": { "@type": "Answer", "text": "No artificial limit. Files are parsed in the browser with Web Workers and native decompression; only device memory constrains size." } }
+      ]
+    },
+    {
+      "@type": "HowTo",
+      "name": "How to turn a Stake bet archive into a win/loss statement",
+      "totalTime": "PT3M",
+      "step": [
+        { "@type": "HowToStep", "name": "Download the Game Archive", "text": "In Stake or Stake.us open Transaction History, then Game Archive, pick the currency and date range, and download the JSON, JSON.gz or ZIP files." },
+        { "@type": "HowToStep", "name": "Drop the files into the tool", "text": "Drag all archive files onto the drop zone. Overlapping days are de-duplicated on bet ID." },
+        { "@type": "HowToStep", "name": "Review the ledger", "text": "Check gross winnings, gross losses, net P&L, and the 2025 versus 2026 deductible-loss comparison for each year and currency." },
+        { "@type": "HowToStep", "name": "Export", "text": "Print the win/loss statement, download the Koinly CSV or detailed CSV, or copy the plain-text summary for your preparer." }
+      ]
+    }
+  ]
+}
+</script>
+</body>
+</html>

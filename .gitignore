@@ -1,0 +1,12 @@
+# generated test fixtures and QA artefacts
+test/data/
+test/downloads/
+test/*.png
+test/*.log
+test/koinly_*.csv
+test/browser-*.mjs
+test/koinly-verify*.mjs
+screenshots/
+node_modules/
+.DS_Store
+Thumbs.db
