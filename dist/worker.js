@@ -17,7 +17,7 @@ self.onmessage = async function (ev) {
         var t0 = performance.now();
         try {
           var payloads = await CL.expandFile({ name: f.name, buffer: f.buffer });
-          var fileBets = 0, rows = 0, bad = 0, fmt = '', mapping = null, headers = null;
+          var fileBets = 0, rows = 0, bad = 0, skipped = 0, skippedReasons = { pending: 0, void: 0, cancelled: 0 }, fmt = '', mapping = null, headers = null, platform = '';
           for (var p = 0; p < payloads.length; p++) {
             var pl = payloads[p];
             var lower = pl.name.toLowerCase();
@@ -33,10 +33,17 @@ self.onmessage = async function (ev) {
             var r = CL.parseTextToBets(pl.name, pl.text, { defaultCurrency: msg.defaultCurrency || 'USDT' });
             all = all.concat(r.bets);
             fileBets += r.bets.length; rows += r.stats.rows; bad += r.stats.invalid || 0;
+            skipped += r.stats.skipped || 0;
+            if (r.stats.skippedReasons) {
+              skippedReasons.pending += r.stats.skippedReasons.pending || 0;
+              skippedReasons.void += r.stats.skippedReasons.void || 0;
+              skippedReasons.cancelled += r.stats.skippedReasons.cancelled || 0;
+            }
             fmt = r.stats.format;
+            if (r.bets.length && r.bets[0].platform) platform = r.bets[0].platform;
             if (r.stats.mapping) { mapping = r.stats.mapping; headers = r.stats.headers; }
           }
-          perFile.push({ name: f.name, payloads: payloads.length, rows: rows, bets: fileBets, invalid: bad, format: fmt, headers: headers, mapping: mapping, ms: Math.round(performance.now() - t0) });
+          perFile.push({ name: f.name, payloads: payloads.length, rows: rows, bets: fileBets, invalid: bad, skipped: skipped, skippedReasons: skippedReasons, format: fmt, platform: platform, headers: headers, mapping: mapping, ms: Math.round(performance.now() - t0) });
         } catch (err) {
           perFile.push({ name: f.name, error: String(err && err.message || err) });
         }
@@ -47,7 +54,7 @@ self.onmessage = async function (ev) {
     if (msg.type === 'parse-csv') {
       var mapping = msg.mapping;
       var rc = CL.csvToBets(msg.text, mapping, msg.defaultCurrency || 'USDT', 'csv');
-      self.postMessage({ type: 'parsed', bets: rc.bets, perFile: [{ name: msg.name, rows: rc.stats.rows, bets: rc.stats.valid, invalid: rc.stats.invalid }], needsMapping: [], ms: Math.round(performance.now() - started) });
+      self.postMessage({ type: 'parsed', bets: rc.bets, perFile: [{ name: msg.name, rows: rc.stats.rows, bets: rc.stats.valid, invalid: rc.stats.invalid, skipped: 0 }], needsMapping: [], ms: Math.round(performance.now() - started) });
       return;
     }
     if (msg.type === 'expand-only') {

@@ -8,7 +8,7 @@
 
   /* ---------------------------------------------------------------- utils */
 
-  CL.VERSION = '1.0.0';
+  CL.VERSION = '1.1.0';
 
   function toNum(v) {
     if (v === null || v === undefined || v === '') return NaN;
@@ -117,12 +117,17 @@
   };
 
   var HEADER_PATTERNS = {
-    date: /^(date|datetime|date ?time|time|created|created ?at|createdat|timestamp|ts|placed|settled|bet ?time|start)/i,
-    wager: /^(amount|wager|stake|bet|bet ?amount|betamount|bet ?size|risk|cost|sum ?bet)/i,
-    payout: /^(payout|payout ?amount|win|winnings|return|returns|returned|payouts|total ?return|credit|won)/i,
-    currency: /^(currency|coin|asset|ticker|token|symbol)/i,
-    game: /^(game|game ?name|gamename|provider|slot|market|event|title|description|desc|details|note)/i,
-    id: /^(id|bet ?id|betid|bet_id|game ?id|transaction|tx|txid|hash|round ?id|external ?id)/i
+    date: /^(date|datetime|date[_ ]?time|time|created|created[_ ]?at|createdat|timestamp|ts|placed|settled|bet[_ ]?time|entry[_ ]?date|bet[_ ]?date|transaction[_ ]?date|start|when)/i,
+    wager: /^(amount|wager|stake|bet(?![_ ]?(type|date|time|status|result|settlement))|bet[_ ]?amount|betamount|bet[_ ]?size|risk|cost|sum[_ ]?bet|entry[_ ]?fee|entryfee|buy[_ ]?in|stake[_ ]?amount)/i,
+    payout: /^(payout|payout[_ ]?amount|win|winnings|return|returns|returned|payouts|total[_ ]?return|total[_ ]?payout|potential[_ ]?payout|credit|won|paid|proceeds)/i,
+    currency: /^(currency|coin|asset|ticker|token|symbol|currency[_ ]?code)/i,
+    game: /^(game|game[_ ]?name|gamename|provider|slot|market|event|title|description|desc|details|note|sport|league|selection|pick|contest|bet[_ ]?type)/i,
+    id: /^(id|bet[_ ]?id|betid|bet_id|game[_ ]?id|transaction|tx|txid|hash|round[_ ]?id|external[_ ]?id|entry[_ ]?id|ticket[_ ]?id|slip[_ ]?id|reference|ref)/i,
+    status: /^(status|bet[_ ]?status|settlement|settled[_ ]?status|outcome)/i,
+    result: /^(result|win[_ ]?\/[_ ]?loss|w\/l)/i,
+    platform: /^(sportsbook|book|bookmaker|platform|operator|app|site|account|casino|exchange)/i,
+    profit: /^(profit|net[_ ]?profit|net[_ ]?win|net[_ ]?result|p&l|pnl)/i,
+    toWin: /^(to[_ ]?win|potential[_ ]?profit|potential[_ ]?win)/i
   };
 
   var IDLIKE = /(^|[\s_\-])(id|ref|hash|tx|txid|no|num|number)([\s_\-]|$)/i;
@@ -144,6 +149,51 @@
     return -1;
   }
 
+  function normHeader(h) { return String(h || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+
+  function platformFromName(name) {
+    var n = String(name || '').toLowerCase();
+    if (/pikkit/.test(n)) return 'Pikkit';
+    if (/draftkings|draft kings|\bdk\b/.test(n)) return 'DraftKings';
+    if (/fanduel|fan duel/.test(n)) return 'FanDuel';
+    if (/betmgm|bet mgm/.test(n)) return 'BetMGM';
+    if (/prizepicks|prize picks/.test(n)) return 'PrizePicks';
+    if (/underdog/.test(n)) return 'Underdog';
+    if (/rainbet/.test(n)) return 'Rainbet';
+    if (/stake\.us|stakeus/.test(n)) return 'Stake.us';
+    if (/stake/.test(n)) return 'Stake';
+    return '';
+  }
+
+  function cleanPlatform(v) {
+    var s = String(v === null || v === undefined ? '' : v).trim().replace(/\s+/g, ' ');
+    return s.length > 60 ? s.slice(0, 60) : s;
+  }
+
+  CL.detectCsvFormat = function (headers, name) {
+    var lower = (headers || []).map(normHeader);
+    var joined = '|' + lower.join('|') + '|';
+    var fname = String(name || '').toLowerCase();
+    function has(re) { return re.test(joined); }
+    var named = platformFromName(name);
+    if (fname.indexOf('rainbet') >= 0 || (has(/\|bet id\|/) && has(/\|bet amount\|/) && has(/\|payout\|/) && has(/\|currency\|/) && !has(/\|sportsbook\|/) && !has(/\|status\|/))) {
+      return { format: 'rainbet', platform: 'Rainbet' };
+    }
+    var pikkitHeaders = (has(/\|time[_ ]?placed\|/) || has(/\|time[_ ]?settled\|/)) &&
+      (has(/\|sportsbook\|/) || has(/\|to[_ ]?win\|/) || has(/\|profit\|/));
+    if (pikkitHeaders || fname.indexOf('pikkit') >= 0) {
+      return { format: 'pikkit', platform: 'Pikkit' };
+    }
+    var hasStatus = has(/\|(status|result|bet status|settlement|settled status|outcome)\|/);
+    var hasMoney = has(/\|(stake|wager|risk|amount|entry fee|bet amount)\|/);
+    var hasReturn = has(/\|(payout|winnings|return|paid|to win|profit|potential payout)\|/);
+    var sportsbookNamed = /draftkings|draft kings|fanduel|fan duel|betmgm|bet mgm|prizepicks|prize picks|underdog/.test(fname);
+    if ((hasStatus && hasMoney && hasReturn) || (sportsbookNamed && hasMoney && hasReturn)) {
+      return { format: 'sportsbook', platform: named || '' };
+    }
+    return { format: 'csv', platform: named || 'CSV' };
+  };
+
   CL.detectMapping = function (headers) {
     var m = {
       date: findCol(headers, 'date'),
@@ -151,18 +201,25 @@
       payout: findCol(headers, 'payout'),
       currency: findCol(headers, 'currency'),
       game: findCol(headers, 'game'),
-      id: findCol(headers, 'id')
+      id: findCol(headers, 'id'),
+      status: findCol(headers, 'status'),
+      result: findCol(headers, 'result'),
+      platform: findCol(headers, 'platform'),
+      profit: findCol(headers, 'profit'),
+      toWin: findCol(headers, 'toWin')
     };
     return m;
   };
 
   CL.mappingComplete = function (m) {
-    return !!m && m.date >= 0 && m.wager >= 0 && m.payout >= 0;
+    return !!m && m.date >= 0 && m.wager >= 0 &&
+      (m.payout >= 0 || m.profit >= 0 || m.toWin >= 0);
   };
 
   CL.csvToBets = function (text, mapping, defaultCurrency, source) {
     var p = CL.parseCSVText(text), out = [], bad = 0, missingId = 0;
     var H = p.headers;
+    var src = source || 'CSV';
     for (var r = 0; r < p.rows.length; r++) {
       var row = p.rows[r];
       if (!row.length || (row.length === 1 && !row[0])) continue;
@@ -178,10 +235,102 @@
       if (!id) { id = 'csv-' + hashStr([ts, cur2, wager, payout, game, mapping.id >= 0 ? '' : r].join('|')); missingId++; }
       out.push({
         id: id, ts: ts, currency: cur2, wager: round(wager, 8), payout: round(payout, 8),
-        game: game || 'Unknown', source: source || 'csv'
+        game: game || 'Unknown', source: src, platform: src
       });
     }
-    return { bets: out, stats: { rows: p.rows.length, valid: out.length, invalid: bad, missingId: missingId, headers: H } };
+    return { bets: out, stats: { rows: p.rows.length, valid: out.length, invalid: bad, missingId: missingId, headers: H, skipped: 0, skippedReasons: {} } };
+  };
+
+  function statusText(status, result) {
+    return [normHeader(status), normHeader(result)].filter(Boolean).join(' ');
+  }
+
+  function classifyBetStatus(status, result, profit, toWin, payout, wager) {
+    var t = statusText(status, result);
+    if (!t) {
+      if (isFinite(profit)) return profit > 1e-9 ? 'won' : (profit < -1e-9 ? 'lost' : 'push');
+      if (isFinite(payout)) return payout > wager + 1e-9 ? 'won' : (payout < wager - 1e-9 ? 'lost' : 'push');
+      return 'unknown';
+    }
+    if (/pending|open|unsettled|in ?progress|not ?settled|awaiting/.test(t)) return 'pending';
+    if (/cancel/.test(t) || /^c$/.test(t)) return 'cancelled';
+    if (/void/.test(t) || /^v$/.test(t)) return 'void';
+    if (/push|tie|refund/.test(t) || /^p$/.test(t)) return 'push';
+    if (/won|\bwin\b|\bw\b|cashed/.test(t)) return 'won';
+    if (/lost|\bloss\b|\bl\b/.test(t)) return 'lost';
+    if (/settled/.test(t)) {
+      if (isFinite(profit)) return profit > 1e-9 ? 'won' : (profit < -1e-9 ? 'lost' : 'push');
+      if (isFinite(payout)) {
+        if (payout > wager + 1e-9) return 'won';
+        if (payout < wager - 1e-9) return 'lost';
+        return 'push';
+      }
+      return 'unknown';
+    }
+    if (isFinite(profit)) return profit > 1e-9 ? 'won' : (profit < -1e-9 ? 'lost' : 'push');
+    return 'unknown';
+  }
+  CL.classifyBetStatus = classifyBetStatus;
+
+  CL.sportsbookCsvToBets = function (text, mapping, opts) {
+    opts = opts || {};
+    var p = CL.parseCSVText(text), H = p.headers, out = [], bad = 0, missingId = 0;
+    var skipped = 0, skippedReasons = { pending: 0, void: 0, cancelled: 0 };
+    var fmt = opts.format || 'sportsbook';
+    var defCur = String(opts.defaultCurrency || 'USD').toUpperCase();
+    var namePlatform = opts.platform || platformFromName(opts.name) || '';
+    for (var r = 0; r < p.rows.length; r++) {
+      var row = p.rows[r];
+      if (!row.length || (row.length === 1 && !row[0])) continue;
+      var rawStatus = mapping.status >= 0 ? row[mapping.status] : '';
+      var rawResult = mapping.result >= 0 ? row[mapping.result] : '';
+      var wager = toNum(row[mapping.wager]);
+      var payoutCol = mapping.payout >= 0 ? toNum(row[mapping.payout]) : NaN;
+      var profit = mapping.profit >= 0 ? toNum(row[mapping.profit]) : NaN;
+      var toWin = mapping.toWin >= 0 ? toNum(row[mapping.toWin]) : NaN;
+      var bucket = classifyBetStatus(rawStatus, rawResult, profit, toWin, payoutCol, wager);
+      if (bucket === 'pending' || bucket === 'void' || bucket === 'cancelled') {
+        skipped++; skippedReasons[bucket]++; continue;
+      }
+      var ts = parseTs(row[mapping.date]);
+      if (!isFinite(ts) || !isFinite(wager) || wager < 0) { bad++; continue; }
+      var payout;
+      if (bucket === 'lost') payout = 0;
+      else if (bucket === 'push') payout = wager;
+      else if (bucket === 'won') {
+        if (isFinite(payoutCol) && payoutCol > 0) payout = payoutCol;
+        else if (isFinite(profit)) payout = wager + profit;
+        else if (isFinite(toWin)) payout = wager + toWin;
+        else payout = 0;
+      } else {
+        if (isFinite(payoutCol) && payoutCol >= 0) payout = payoutCol;
+        else if (isFinite(profit)) payout = wager + profit > 0 ? wager + profit : 0;
+        else if (isFinite(toWin)) payout = wager + toWin;
+        else payout = 0;
+      }
+      if (!isFinite(payout) || payout < 0) payout = 0;
+      var cur2 = (mapping.currency >= 0 && String(row[mapping.currency] || '').trim())
+        ? String(row[mapping.currency]).trim().toUpperCase() : defCur;
+      var game = mapping.game >= 0 ? String(row[mapping.game] || '').trim().slice(0, 120) : '';
+      var rawPlat = mapping.platform >= 0 ? cleanPlatform(row[mapping.platform]) : '';
+      var src = '';
+      if (fmt === 'pikkit') src = rawPlat ? ('Pikkit / ' + rawPlat) : 'Pikkit';
+      else if (rawPlat || namePlatform) src = rawPlat || namePlatform;
+      else src = 'Sportsbook CSV';
+      var id = mapping.id >= 0 ? String(row[mapping.id] || '').trim() : '';
+      if (!id) { id = 'sb-' + hashStr([ts, cur2, wager, payout, game, src, mapping.id >= 0 ? '' : r].join('|')); missingId++; }
+      out.push({
+        id: id, ts: ts, currency: cur2, wager: round(wager, 8), payout: round(payout, 8),
+        game: game || 'Unknown', source: src, platform: src
+      });
+    }
+    return {
+      bets: out,
+      stats: {
+        rows: p.rows.length, valid: out.length, invalid: bad, missingId: missingId,
+        skipped: skipped, skippedReasons: skippedReasons, headers: H, format: fmt
+      }
+    };
   };
 
   /* -------------------------------------------------------- Stake archive */
@@ -198,7 +347,7 @@
    * { id, store_id, user_id, data: { id, gameName, amount, payout, createdAt, currency, ... } }
    * Tolerates NDJSON, wrapped objects and flat shapes.
    */
-  CL.stakeJsonToBets = function (json, defaultCurrency, source) {
+  CL.stakeJsonToBets = function (json, defaultCurrency, source, fileName) {
     var arr = json;
     if (!Array.isArray(arr)) {
       if (arr && Array.isArray(arr.bets)) arr = arr.bets;
@@ -207,6 +356,7 @@
       else return { bets: [], stats: { rows: 0, valid: 0, invalid: 0, missingId: 0 } };
     }
     var out = [], bad = 0, missingId = 0;
+    var fileHint = platformFromName(fileName);
     for (var i = 0; i < arr.length; i++) {
       var b = arr[i];
       if (!b || typeof b !== 'object') { bad++; continue; }
@@ -222,9 +372,10 @@
       if (id === undefined || id === null || String(id).trim() === '') {
         id = 'stk-' + hashStr([ts, cur, wager, payout, game, i].join('|')); missingId++;
       } else id = String(id).trim();
+      var src = source || (fileHint === 'Stake.us' || cur === 'SC' || cur === 'GC' ? 'Stake.us' : 'Stake');
       out.push({
         id: id, ts: ts, currency: cur, wager: round(wager, 8), payout: round(payout, 8),
-        game: game || 'Unknown', source: source || 'stake'
+        game: game || 'Unknown', source: src, platform: src
       });
     }
     return { bets: out, stats: { rows: arr.length, valid: out.length, invalid: bad, missingId: missingId } };
@@ -247,19 +398,30 @@
         if (!acc.length) throw new Error('Not valid JSON (' + parseErr + ' unparsed lines)');
         json = acc;
       }
-      var r = CL.stakeJsonToBets(json, opts.defaultCurrency || 'USDT', opts.source);
+      var r = CL.stakeJsonToBets(json, opts.defaultCurrency || 'USDT', opts.source, name);
       r.stats.format = 'stake-json';
       return r;
     }
     // CSV path
+    var parsedCsv = CL.parseCSVText(trimmed);
+    var fmt = CL.detectCsvFormat(parsedCsv.headers, name);
     var mapping = opts.mapping || (function () {
-      var head = CL.parseCSVText(trimmed).headers;
-      var m = CL.detectMapping(head);
-      m._headers = head;
+      var m = CL.detectMapping(parsedCsv.headers);
+      m._headers = parsedCsv.headers;
       return m;
     })();
-    var rb = CL.csvToBets(text, mapping, opts.defaultCurrency || 'USDT', opts.source || 'csv');
-    rb.stats.format = 'csv';
+    var rb;
+    if (fmt.format === 'pikkit' || fmt.format === 'sportsbook') {
+      rb = CL.sportsbookCsvToBets(text, mapping, {
+        name: name, format: fmt.format, platform: fmt.platform,
+        defaultCurrency: 'USD'
+      });
+      rb.stats.format = fmt.format;
+    } else {
+      var src = fmt.format === 'rainbet' ? 'Rainbet' : (opts.source || (fmt.platform && fmt.platform !== 'CSV' ? fmt.platform : 'CSV'));
+      rb = CL.csvToBets(text, mapping, opts.defaultCurrency || 'USDT', src);
+      rb.stats.format = fmt.format;
+    }
     rb.stats.mapping = mapping;
     return rb;
   };
@@ -533,14 +695,24 @@
       included.push(b);
     }
     // group by currency → year
-    var byCur = {};
+    var byCur = {}, platMap = {};
     for (i = 0; i < included.length; i++) {
       b = included[i];
       var c = String(b.currency).toUpperCase();
       if (!byCur[c]) byCur[c] = [];
       byCur[c].push(b);
       currencies[c] = (currencies[c] || 0) + 1;
+      var pf = String(b.platform || b.source || 'CSV').trim() || 'CSV';
+      var pk = pf + '|' + c;
+      if (!platMap[pk]) platMap[pk] = { platform: pf, currency: c, bets: 0, wagered: 0, payouts: 0 };
+      platMap[pk].bets++;
+      platMap[pk].wagered += b.wager;
+      platMap[pk].payouts += b.payout;
     }
+    var platforms = Object.keys(platMap).map(function (k) {
+      var x = platMap[k];
+      return { platform: x.platform, currency: x.currency, bets: x.bets, wagered: round(x.wagered, 8), payouts: round(x.payouts, 8), net: round(x.payouts - x.wagered, 8) };
+    }).sort(function (a, b2) { return a.platform < b2.platform ? -1 : (a.platform > b2.platform ? 1 : (a.currency < b2.currency ? -1 : 1)); });
     var groups = [], allSessions = [];
     Object.keys(byCur).sort().forEach(function (cur) {
       var list = byCur[cur];
@@ -604,6 +776,8 @@
           perBetWinnings: round(pbWins, 8), perBetLosses: round(pbLoss, 8),
           deductible2025: ded2025, taxable2025: tax2025,
           deductible2026: ded2026, taxable2026: tax2026,
+          standardDeductible2026: 0, standardTaxable2026: grossW,
+          itemizedDeductible2026: ded2026, itemizedTaxable2026: tax2026,
           extraTaxable2026: extra,
           phantom2026: netAll <= 0 && tax2026 > 0,
           daily: daily, sessions: sessions
@@ -626,7 +800,7 @@
     return {
       opts: { method: method, gapMode: gapMode, gapMinutes: gapMinutes, excludeGC: excludeGC },
       inputBets: bets.length, includedBets: included.length, gcExcluded: gcExcluded,
-      groups: groups, sessions: allSessions, totals: totals,
+      groups: groups, sessions: allSessions, platforms: platforms, totals: totals,
       years: Object.keys(years).map(Number).sort(),
       currencies: totals.currencies
     };
@@ -732,9 +906,20 @@
       L.push('  2025 rule: losses deductible ' + CL.fmtMoney(g.currency, g.deductible2025) + ' → taxable gambling income ' + CL.fmtMoney(g.currency, g.taxable2025));
       L.push('  2026 rule: 90% cap → losses deductible ' + CL.fmtMoney(g.currency, g.deductible2026) + ' → taxable gambling income ' + CL.fmtMoney(g.currency, g.taxable2026) +
         (g.extraTaxable2026 > 0 ? '  (+' + CL.fmtMoney(g.currency, g.extraTaxable2026) + ' vs 2025)' : ''));
+      L.push('  Filing method 2026 — Standard deduction: deductible losses 0 → taxable gambling income ' + CL.fmtMoney(g.currency, g.standardTaxable2026) + ' (100% of gross winnings)');
+      L.push('  Filing method 2026 — Itemize Schedule A: deductible losses ' + CL.fmtMoney(g.currency, g.itemizedDeductible2026) + ' → taxable gambling income ' + CL.fmtMoney(g.currency, g.itemizedTaxable2026));
       if (g.phantom2026) L.push('  ⚠ Phantom taxable income: you ended the year down ' + CL.fmtMoney(g.currency, Math.abs(g.net)) + ' but the 90% cap still leaves ' + CL.fmtMoney(g.currency, g.taxable2026) + ' taxable.');
       L.push('');
     });
+    if (report.platforms && report.platforms.length) {
+      L.push('Platform breakdown (grouped by currency — never combined):');
+      report.platforms.forEach(function (p) {
+        L.push('  ' + p.platform + ' · ' + p.currency + ': ' + p.bets.toLocaleString('en-US') + ' bets · wagered ' +
+          CL.fmtMoney(p.currency, p.wagered) + ' · payouts ' + CL.fmtMoney(p.currency, p.payouts) + ' · net ' + CL.fmtMoney(p.currency, p.net));
+      });
+      L.push('');
+    }
+    L.push('2026 Form W-2G note: the reporting threshold for non-slot wagers rose to $2,000 (300× wager rule); all gambling winnings remain taxable even without a W-2G.');
     L.push('Educational estimate only — not tax or legal advice. Verify with a qualified CPA.');
     L.push('Rules: IRS Publication 529 (12/2026): gambling losses deductible only to 90% of losses and never more than winnings; winnings and losses must be reported separately.');
     return L.join('\n');
@@ -767,7 +952,9 @@
       bets.push({
         id: 'sample-' + currency.toLowerCase() + '-' + seq,
         ts: ts, currency: currency, wager: round(wager, 8), payout: round(payout, 8),
-        game: game || GAMES[Math.floor(rnd() * GAMES.length)], source: 'sample'
+        game: game || GAMES[Math.floor(rnd() * GAMES.length)],
+        source: (currency === 'SC' || currency === 'GC') ? 'Stake.us' : 'Stake',
+        platform: (currency === 'SC' || currency === 'GC') ? 'Stake.us' : 'Stake'
       });
     }
     function outcome(wager) {
@@ -854,6 +1041,35 @@
     bets = bets.concat(dups);
     for (var k = bets.length - 1; k > 0; k--) {
       var r2 = Math.floor(rnd() * (k + 1)), tmp = bets[k]; bets[k] = bets[r2]; bets[r2] = tmp;
+    }
+    return bets;
+  };
+
+  /**
+   * Deterministic mixed sample: the crypto/Stake sample above plus USD
+   * sportsbook/Pikkit-style bets so the sportsbook parser, per-platform
+   * breakdown and Standard Deduction vs Itemizing panel can be tested
+   * without files.
+   */
+  CL.generateMixedSample = function (seed) {
+    var bets = CL.generateSample(seed).slice();
+    var rnd = mulberry32((seed || 20261227) ^ 0x5bd1e995);
+    var PLATFORMS = ['Pikkit / DraftKings', 'Pikkit / FanDuel', 'DraftKings', 'BetMGM', 'PrizePicks', 'Underdog'];
+    var GAMES = ['NFL Moneyline', 'NBA Spread', 'MLB Total', 'Parlay', 'Pick\'em Entry', 'Player Prop'];
+    var seq = 0;
+    for (var i = 0; i < 240; i++) {
+      seq++;
+      var year = i < 80 ? 2025 : 2026;
+      var ts = Date.UTC(year, (i * 5) % 12, 1 + (i * 7) % 27, 10 + (i % 12), (i * 13) % 60, 0);
+      var wager = round(10 + (i % 9) * 5 + rnd() * 25, 2);
+      var r = i % 3;
+      var payout = r === 0 ? round(wager * (1.6 + rnd() * 1.8), 2) : (r === 1 ? 0 : wager);
+      var platform = PLATFORMS[i % PLATFORMS.length];
+      bets.push({
+        id: 'sample-mix-usd-' + seq, ts: ts, currency: 'USD',
+        wager: wager, payout: payout, game: GAMES[i % GAMES.length],
+        source: platform, platform: platform
+      });
     }
     return bets;
   };

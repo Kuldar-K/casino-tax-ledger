@@ -238,6 +238,10 @@
       cb.appendChild(tr);
     });
 
+    // platform breakdown + filing method comparison
+    renderPlatforms(r);
+    renderFilingCompare(r);
+
     // print statement + summary
     renderPrint(r);
     $('summaryBox').textContent = CL.buildSummaryText(r);
@@ -247,6 +251,51 @@
       (state.source === 'sample' ? ' · sample dataset' : '');
     bumpNet();
     setStatus('Ledger ready — ' + r.groups.length + ' year × currency group' + (r.groups.length === 1 ? '' : 's') + ' × ' + r.includedBets.toLocaleString('en-US') + ' unique bets.');
+  }
+
+  function renderPlatforms(r) {
+    var body = $('platformBody');
+    if (!body) return;
+    body.innerHTML = '';
+    (r.platforms || []).forEach(function (p) {
+      var tr = el('tr');
+      function td(v, cls) { tr.appendChild(el('td', cls, v)); }
+      td(p.platform);
+      td(p.currency, 'cur');
+      td(p.bets.toLocaleString('en-US'), 'num');
+      td(CL.fmtMoney(p.currency, p.wagered), 'num');
+      td(CL.fmtMoney(p.currency, p.payouts), 'num');
+      td(CL.fmtMoney(p.currency, p.net), 'num ' + (p.net > 0 ? 'pos' : (p.net < 0 ? 'neg' : '')));
+      body.appendChild(tr);
+    });
+  }
+
+  function renderFilingCompare(r) {
+    var body = $('filingCompareBody');
+    if (!body) return;
+    body.innerHTML = '';
+    r.groups.forEach(function (g) {
+      var zero = g.currency === 'USD' ? '$0' : '0 ' + g.currency;
+      var tr = el('tr');
+      function td(v, cls) { tr.appendChild(el('td', cls, v)); }
+      td(String(g.year)); td(g.currency, 'cur');
+      td('Standard deduction (Schedule 1, Line 8b)', null);
+      td(zero, 'num');
+      td(CL.fmtMoney(g.currency, g.standardTaxable2026), 'num warnv');
+      body.appendChild(tr);
+      tr = el('tr');
+      td(String(g.year)); td(g.currency, 'cur');
+      td('Itemize — Schedule A, Line 16 (90% cap)', null);
+      td(CL.fmtMoney(g.currency, g.itemizedDeductible2026), 'num');
+      td(CL.fmtMoney(g.currency, g.itemizedTaxable2026), 'num ' + (g.itemizedTaxable2026 > 0 ? 'warnv' : ''));
+      body.appendChild(tr);
+    });
+    var note = $('filingCompareNote');
+    if (note) note.textContent = 'Standard deduction: gambling losses are not deductible, so taxable gambling income is 100% of gross winnings (Schedule 1, Line 8b). ' +
+      'Itemizing: deductible losses = min(90% × gross losses, gross winnings) under the 2026 rule, reported on Schedule A, Line 16. ' +
+      'Itemizing only beats the standard deduction when total itemized deductions exceed the taxpayer’s standard deduction. ' +
+      'USD groups can be compared directly; crypto groups are shown in their own currency — convert to USD at the applicable rate first. ' +
+      'For 2026, the Form W-2G reporting threshold for non-slot wagers rose to $2,000 (300× wager rule); all gambling winnings remain taxable even without a W-2G.';
   }
 
   /* ---- printable statement ---- */
@@ -283,6 +332,23 @@
         t.appendChild(tr);
       });
       b.appendChild(t);
+      b.appendChild(el('h3', null, 'Filing Method Comparison (2026)'));
+      var ft = el('table');
+      var frows = [
+        ['Filing method', 'Deductible gambling losses', 'Taxable gambling income'],
+        ['Standard deduction (Schedule 1, Line 8b)', g.currency === 'USD' ? '$0' : '0 ' + g.currency, CL.fmtMoney(g.currency, g.standardTaxable2026)],
+        ['Itemize — Schedule A, Line 16 (90% cap)', CL.fmtMoney(g.currency, g.itemizedDeductible2026), CL.fmtMoney(g.currency, g.itemizedTaxable2026)]
+      ];
+      frows.forEach(function (rw, ri) {
+        var tr = el('tr');
+        rw.forEach(function (cell, ci) {
+          var c = el(ri === 0 ? 'th' : 'td', ci > 0 ? 'num' : null, cell);
+          if (ci > 0) c.style.textAlign = 'right';
+          tr.appendChild(c);
+        });
+        ft.appendChild(tr);
+      });
+      b.appendChild(ft);
       if (g.phantom2026) {
         b.appendChild(el('div', 'ps-phantom', 'Phantom taxable income: the year ended down ' + CL.fmtMoney(g.currency, Math.abs(g.net)) +
           ' but the 2026 90% limitation on the loss deduction leaves ' + CL.fmtMoney(g.currency, g.taxable2026) + ' of taxable gambling income.'));
@@ -290,8 +356,32 @@
       root.appendChild(b);
     });
 
+    if (r.platforms && r.platforms.length) {
+      var pb = el('div', 'ps-block');
+      pb.appendChild(el('h2', null, 'Platform breakdown (IRS recordkeeping)'));
+      var pt = el('table');
+      var prow = ['Platform', 'Currency', 'Bets', 'Wagered', 'Payouts', 'Net P&L'];
+      var htr = el('tr');
+      prow.forEach(function (h, i) { htr.appendChild(el('th', i >= 2 ? 'num' : null, h)); });
+      pt.appendChild(htr);
+      r.platforms.forEach(function (p) {
+        var tr = el('tr');
+        [p.platform, p.currency, p.bets.toLocaleString('en-US'), CL.fmtMoney(p.currency, p.wagered), CL.fmtMoney(p.currency, p.payouts), CL.fmtMoney(p.currency, p.net)].forEach(function (v, i) {
+          var c = el('td', i >= 2 ? 'num' : null, v);
+          if (i >= 2) c.style.textAlign = 'right';
+          tr.appendChild(c);
+        });
+        pt.appendChild(tr);
+      });
+      pb.appendChild(pt);
+      pb.appendChild(el('p', 'ps-note', 'Platform names are listed for IRS Publication 529 recordkeeping. Figures are grouped by year and currency; different currencies are never combined. ' +
+        'For 2026, the Form W-2G reporting threshold for non-slot wagers rose to $2,000 (300× wager rule); all gambling winnings remain taxable even without a W-2G.'));
+      root.appendChild(pb);
+    }
+
     root.appendChild(el('p', 'ps-disc', 'EDUCATIONAL ESTIMATE — NOT TAX OR LEGAL ADVICE. Figures come from the player\u2019s own exported bet records and depend on how a qualified preparer applies the rules. ' +
       'Winnings are reported in full; gambling losses are an itemised deduction limited by IRC §165(d) as amended: for tax years beginning after 31 Dec 2025 the deduction is limited to 90% of losses and may not exceed winnings (IRS Publication 529, 12/2026). ' +
+      'Itemizing only beats the standard deduction if total itemized deductions exceed the taxpayer\u2019s standard deduction; crypto figures must be converted to USD before comparison. ' +
       'Session grouping uses an inactivity gap and does not create a legal conclusion about what a “session” is. Verify with a CPA.'));
     var sign = el('div', 'ps-sign');
     sign.appendChild(el('span', null, 'Prepared by / date'));
@@ -306,7 +396,20 @@
     state.fileMeta.slice(-8).forEach(function (f) {
       var line = el('div');
       if (f.error) line.innerHTML = '<span class="err">' + escapeHtml(f.name) + ' — ' + escapeHtml(f.error) + '</span>';
-      else line.textContent = f.name + ' → ' + (f.payloads > 1 ? f.payloads + ' daily files · ' : '') + (f.rows || 0).toLocaleString('en-US') + ' rows · ' + (f.bets || 0).toLocaleString('en-US') + ' parsed' + (f.invalid ? ' · ' + f.invalid + ' skipped' : '') + (f.ms ? ' · ' + f.ms + ' ms' : '');
+      else {
+        var text = f.name + ' → ' + (f.payloads > 1 ? f.payloads + ' daily files · ' : '') + (f.rows || 0).toLocaleString('en-US') + ' rows · ' + (f.bets || 0).toLocaleString('en-US') + ' parsed';
+        if (f.invalid) text += ' · ' + f.invalid + ' invalid';
+        if (f.skipped) {
+          var sr = f.skippedReasons || {}, bits = [];
+          if (sr.pending) bits.push('Pending ' + sr.pending);
+          if (sr.void) bits.push('Void ' + sr.void);
+          if (sr.cancelled) bits.push('Cancelled ' + sr.cancelled);
+          text += ' · ' + f.skipped + ' skipped' + (bits.length ? ' (' + bits.join(', ') + ')' : '');
+        }
+        if (f.platform) text += ' · ' + f.platform;
+        if (f.ms) text += ' · ' + f.ms + ' ms';
+        line.textContent = text;
+      }
       box.appendChild(line);
     });
   }
@@ -410,7 +513,22 @@
     state.duplicates = dd.duplicates;
     state.parseMs = Math.round(performance.now() - t0);
     state.source = 'sample';
-    state.fileMeta = [{ name: 'sample-dataset (synthetic Stake + Stake.us style archive)', rows: raw.length, bets: raw.length, payloads: 1 }];
+    state.fileMeta = [{ name: 'sample-dataset (synthetic Stake + Stake.us style archive)', rows: raw.length, bets: raw.length, payloads: 1, platform: 'Stake / Stake.us' }];
+    $('mapper').hidden = true; state.pendingCsv = null;
+    renderFileStatus();
+    runCompute();
+  });
+
+  $('sampleMixBtn').addEventListener('click', function () {
+    var t0 = performance.now();
+    var raw = CL.generateMixedSample();
+    var dd = CL.dedupeBets(raw);
+    state.bets = dd.bets;
+    state.rawRows = raw.length;
+    state.duplicates = dd.duplicates;
+    state.parseMs = Math.round(performance.now() - t0);
+    state.source = 'sample';
+    state.fileMeta = [{ name: 'sample-mix (synthetic Pikkit + sportsbook CSV + crypto archive)', rows: raw.length, bets: raw.length, payloads: 1, platform: 'USD sportsbook + crypto' }];
     $('mapper').hidden = true; state.pendingCsv = null;
     renderFileStatus();
     runCompute();
@@ -419,7 +537,7 @@
   $('clearBtn').addEventListener('click', function () {
     state.bets = []; state.rawRows = 0; state.duplicates = 0; state.fileMeta = []; state.parseMs = 0; state.source = null; state.report = null;
     $('results').hidden = true; $('fileStatus').innerHTML = ''; $('mapper').hidden = true; state.pendingCsv = null;
-    setStatus('Cleared. Waiting for a file — or press “Load realistic sample dataset”.');
+    setStatus('Cleared. Waiting for a file — or press a sample button.');
   });
 
   /* ---- settings listeners ---- */

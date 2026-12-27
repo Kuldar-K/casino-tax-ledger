@@ -1,8 +1,8 @@
 {
   "name": "casino-tax-ledger-mvp",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
-  "description": "Client-side crypto casino tax ledger: Stake/Stake.us archive + CSV -> win/loss statement, 2026 90% rule estimate, Koinly CSV. Zero dependencies.",
+  "description": "Client-side gambling tax ledger: Stake/Stake.us archive + Rainbet/Pikkit/sportsbook CSV -> win/loss statement, 2026 90% cap + Standard Deduction vs Itemizing comparison, Koinly CSV. Zero dependencies.",
   "scripts": {
     "gen": "node test/gen.mjs",
     "test": "node test/gen.mjs && node test/run-tests.mjs",

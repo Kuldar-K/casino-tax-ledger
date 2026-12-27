@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Casino Tax Ledger — Bet Archive to Win/Loss Statement &amp; Koinly CSV (2026)</title>
-<meta name="description" content="Free, 100% local crypto casino tax ledger. Drop a Stake or Stake.us bet archive (.json, .json.gz, .zip) or any CSV to get a win/loss statement, the 2026 IRS 90% gambling-loss-cap estimate, and a Koinly-ready CSV. Nothing is uploaded.">
+<meta name="description" content="Free, 100% local gambling tax ledger. Drop a Stake or Stake.us bet archive (.json, .json.gz, .zip), a Rainbet/Pikkit/DraftKings/FanDuel/BetMGM/PrizePicks/Underdog CSV, or any CSV to get a win/loss statement, the 2026 IRS 90% gambling-loss-cap estimate, a Standard Deduction vs Schedule A comparison, and a Koinly-ready CSV. Nothing is uploaded.">
 <meta name="robots" content="index,follow,max-snippet:-1">
 <link rel="canonical" href="https://cryptogambling.best/tools/casino-tax-ledger/">
 <meta property="og:title" content="Casino Tax Ledger — free, private, 2026 90% rule ready">
-<meta property="og:description" content="Turn a Stake / Stake.us bet archive into a win/loss statement and a Koinly CSV. Runs entirely in your browser.">
+<meta property="og:description" content="Turn a Stake / Stake.us archive or a Pikkit / DraftKings / FanDuel / BetMGM / PrizePicks / Underdog CSV into a win/loss statement, a 2026 Standard Deduction vs Itemizing estimate and a Koinly CSV. Runs entirely in your browser.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://cryptogambling.best/tools/casino-tax-ledger/">
 <link rel="stylesheet" href="styles.css">
@@ -19,7 +19,7 @@
 <header class="topbar">
   <div class="wrap topbar-in">
     <div class="brand">
-      <span class="logo" aria-hidden="true">%</span>
+      <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" focusable="false"><line x1="19" y1="5" x2="5" y2="19"></line><circle cx="6.5" cy="6.5" r="2.5"></circle><circle cx="17.5" cy="17.5" r="2.5"></circle></svg></span>
       <span>Casino Tax Ledger <em>by CryptoGambling.best</em></span>
     </div>
     <div class="topbar-right">
@@ -34,7 +34,7 @@
   <section class="hero">
     <p class="eyebrow">Free tool · no account · no upload</p>
     <h1>Casino Tax Ledger</h1>
-    <p class="lede">Drop your <strong>Stake / Stake.us bet archive</strong> (<code>.json</code>, <code>.json.gz</code> or <code>.zip</code>), a <strong>Rainbet CSV</strong>, or any CSV with a date, wager and payout. Get an IRS-style win/loss statement, the <strong>2026 90% loss-cap</strong> estimate, and a <strong>Koinly-ready CSV</strong> — computed in this browser tab.</p>
+    <p class="lede">Drop your <strong>Stake / Stake.us bet archive</strong> (<code>.json</code>, <code>.json.gz</code> or <code>.zip</code>), a <strong>Rainbet CSV</strong>, a <strong>Pikkit / DraftKings / FanDuel / BetMGM / PrizePicks / Underdog CSV</strong>, or any CSV with a date, wager and payout. Get an IRS-style win/loss statement, the <strong>2026 90% loss-cap</strong> estimate, a <strong>Standard Deduction vs Schedule A comparison</strong>, a platform breakdown, and a <strong>Koinly-ready CSV</strong> — computed in this browser tab.</p>
     <p class="disclaimer" role="note"><strong>Educational tool — not tax or legal advice.</strong> Figures are estimates from the file you provide and depend on how a qualified preparer applies the rules to your facts. Verify with a CPA before filing. Rule source: IRS Publication 529 (12/2026) — “the deduction for gambling losses is limited to 90% of the losses and may not exceed gambling winnings.”</p>
   </section>
 
@@ -44,11 +44,12 @@
     <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Drop casino archive files here or press Enter to browse">
       <div class="dz-icon" aria-hidden="true">⇩</div>
       <div class="dz-title">Drop your archive files here</div>
-      <div class="dz-sub">Stake / Stake.us <code>.json</code> · <code>.json.gz</code> · <code>.zip</code> of daily archives · Rainbet <code>.csv</code> · any mapped CSV</div>
+      <div class="dz-sub">Stake / Stake.us <code>.json</code> · <code>.json.gz</code> · <code>.zip</code> of daily archives · Rainbet <code>.csv</code> · Pikkit / DraftKings / FanDuel / BetMGM / PrizePicks / Underdog <code>.csv</code> · any mapped CSV</div>
       <div class="dz-actions">
         <label class="btn btn-primary" for="fileInput">Choose files</label>
         <input id="fileInput" type="file" multiple accept=".json,.gz,.zip,.csv,.ndjson,.txt" class="sr-only">
         <button id="sampleBtn" class="btn" type="button">Load realistic sample dataset</button>
+        <button id="sampleMixBtn" class="btn" type="button">Load sample: Sportsbook + Crypto mix</button>
         <button id="clearBtn" class="btn btn-ghost" type="button">Clear</button>
       </div>
       <div id="fileStatus" class="file-status" aria-live="polite"></div>
@@ -151,6 +152,29 @@
         </div>
       </div>
 
+      <div class="tablewrap" id="platformWrap">
+        <h3 class="h3">Platform breakdown (IRS recordkeeping)</h3>
+        <p class="hint">Bets grouped by platform/source and currency. Platform names support IRS Publication 529 recordkeeping; different currencies are never combined.</p>
+        <div class="scrollx">
+          <table class="ledger compact" id="platformTable">
+            <thead><tr><th>Platform / source</th><th>Currency</th><th class="num">Bets</th><th class="num">Wagered</th><th class="num">Payouts</th><th class="num">Net P&amp;L</th></tr></thead>
+            <tbody id="platformBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="tablewrap" id="filingCompareWrap">
+        <h3 class="h3">Filing Method Comparison (2026)</h3>
+        <p class="hint">Two federal filing paths side by side. The standard deduction allows no gambling loss deduction; itemizing allows the 2026 90% cap on Schedule A.</p>
+        <div class="scrollx">
+          <table class="ledger compact" id="filingCompareTable">
+            <thead><tr><th>Year</th><th>Currency</th><th>Filing method</th><th class="num">Deductible gambling losses (2026)</th><th class="num">Taxable gambling income (2026)</th></tr></thead>
+            <tbody id="filingCompareBody"></tbody>
+          </table>
+        </div>
+        <p class="hint" id="filingCompareNote"></p>
+      </div>
+
       <div class="exports" role="group" aria-label="Exports">
         <button id="printBtn" class="btn" type="button">Print win/loss statement</button>
         <button id="koinlyBtn" class="btn btn-primary" type="button">Download Koinly CSV</button>
@@ -172,7 +196,7 @@
       <li>Drop the <code>.json</code>, <code>.gz</code>, or <code>.zip</code> files here together. Overlapping days are de-duplicated on bet ID, so re-downloading a week you already have is harmless.</li>
       <li>Each archive row looks like <code>{ id, store_id, user_id, data: { id, gameName, amount, payout, createdAt, currency } }</code> — <code>amount</code> is the wager and <code>payout</code> is what came back.</li>
     </ol>
-    <p class="hint">Using Rainbet? Open <code>rainbet.com/bets</code>, choose the Casino tab, click <strong>Export as CSV</strong>, and drop that file here. For any other casino, export what you can and use the column mapper.</p>
+    <p class="hint">Using Rainbet? Open <code>rainbet.com/bets</code>, choose the Casino tab, click <strong>Export as CSV</strong>, and drop that file here. Using a sportsbook or DFS app? Export your bet history CSV from <strong>Pikkit, DraftKings, FanDuel, BetMGM, PrizePicks or Underdog</strong> and drop it here. Pikkit rows are auto-detected; settled Won/Lost/Push bets are counted and Pending/Void/Cancelled rows are skipped with a visible count. Unknown columns still open the manual column mapper.</p>
   </section>
 
   <section class="content" id="how-90">
@@ -181,6 +205,8 @@
     <div class="formula">Deductible loss (2026) = min( 0.90 × Gross losses , Gross winnings )<br>Taxable gambling income (2026) = Gross winnings − Deductible loss (2026)</div>
     <p><strong>Worked example.</strong> Gross winnings 5,000 and gross losses 5,000 (a break-even year). Under 2025 rules the deductible loss is 5,000 and taxable income is 0. Under the 2026 rule the deductible loss is 4,500, so <strong>500 of “phantom” taxable income</strong> remains even though the year netted to zero. The Ledger highlights this case automatically.</p>
     <p class="hint">Why session netting matters: if you spun 10,000 times at 1 USDT and won 4,900 of those spins, per-bet counting reports roughly 9,800 of gross winnings and 9,900 of losses. Netting each session collapses that churn to the real result. Preparers differ on method — this tool shows both so you can discuss it with your CPA.</p>
+    <p><strong>Standard deduction vs itemizing (2026).</strong> If you take the standard deduction, gambling losses are not deductible and <strong>100% of gross winnings</strong> is taxable gambling income on Schedule 1, Line 8b. If you itemize, the 2026 90% cap applies on Schedule A, Line 16. Itemizing only beats the standard deduction when your total itemized deductions exceed the standard deduction.</p>
+    <p class="hint">Crypto groups are computed in their own currency; convert to USD at the applicable rate before comparing with your standard deduction. For 2026, the Form W-2G reporting threshold for non-slot wagers rose to <strong>$2,000</strong> (300× wager rule), but all gambling winnings remain taxable even without a W-2G.</p>
   </section>
 
   <section class="content" id="how-koinly">
@@ -207,6 +233,9 @@
     <details><summary>Why do my gross winnings look so much lower than per-bet totals?</summary><p>Because the default is the session method: a session that ends down is a loss, not a pile of individual “wins”. Switch to per-bet to see the raw figure — the comparison table shows both.</p></details>
     <details><summary>Can I combine BTC and USDT in one total?</summary><p>No — and the tool never does. Every figure and export is grouped by calendar year and currency.</p></details>
     <details><summary>Which Koinly tag values are correct?</summary><p>Koinly's Universal CSV specification documents <code>realized gain</code> as the CSV tag for realized P&amp;L, applied to both winning deposits and losing withdrawals. (The older gambling article names the UI labels “Realized profit” / “Realized loss”; those are interface labels, not CSV tag strings.) Koinly no longer calls the column “Label” — its current template calls it “Tag”, and both names are selectable here.</p></details>
+    <details><summary>How are sportsbook and Pikkit CSVs handled?</summary><p>Pikkit exports are auto-detected from headers such as <code>time_placed</code>, <code>sportsbook</code>, <code>amount</code>, <code>to_win</code> and <code>status</code>. DraftKings, FanDuel, BetMGM, PrizePicks and Underdog bet-history/transaction CSVs are detected from common stake, payout/profit, date, status and platform headers. Fiat sportsbook rows default to <code>USD</code> when no currency column exists. Won, Lost and Push rows are counted; Pending, Void and Cancelled rows are excluded with a visible skipped count. Unknown headers fall back to the manual mapper.</p></details>
+    <details><summary>Should I take the standard deduction or itemize my gambling losses?</summary><p>Taking the standard deduction gives no gambling loss deduction, so 100% of gross gambling winnings is taxable (Schedule 1, Line 8b). Itemizing lets you claim gambling losses up to min(90% of gross losses, gross winnings) under the 2026 rule on Schedule A, Line 16. Itemizing only lowers your federal tax if your total itemized deductions exceed your standard deduction. Crypto figures must be converted to USD before comparing.</p></details>
+    <details><summary>What is the 2026 Form W-2G threshold?</summary><p>For 2026, the Form W-2G reporting threshold for non-slot wagers rose to $2,000 (with the 300× wager rule for non-slot wagers). All gambling winnings remain taxable even when no W-2G is issued, and you should still keep your own win/loss records by platform.</p></details>
     <details><summary>Is there a limit on file size or bets?</summary><p>No artificial limit — only your device's memory. A 50,000-bet archive parses in well under a second on a typical laptop.</p></details>
   </section>
 </main>
@@ -215,7 +244,7 @@
 <section id="printStatement" class="print-only" aria-hidden="true"></section>
 
 <footer class="wrap foot">
-  <p>Casino Tax Ledger is a free utility by CryptoGambling.best. Not affiliated with Stake, Stake.us, Rainbet or Koinly. No gambling services are offered here.</p>
+  <p>Casino Tax Ledger is a free utility by CryptoGambling.best. Not affiliated with Stake, Stake.us, Rainbet, Pikkit, DraftKings, FanDuel, BetMGM, PrizePicks, Underdog or Koinly. No gambling services are offered here.</p>
   <p class="hint">Educational tool — not tax or legal advice. Source of the rule: IRS Publication 529 (12/2026). Koinly column and tag guidance: Koinly Help Center, “Crypto casinos and gambling winnings” and “How to create a custom CSV file”.</p>
 </footer>
 
@@ -231,14 +260,19 @@
       "applicationCategory": "FinanceApplication",
       "operatingSystem": "Any (browser)",
       "url": "https://cryptogambling.best/tools/casino-tax-ledger/",
-      "description": "Free client-side tool that converts a Stake or Stake.us bet archive (JSON, JSON.gz, ZIP) or CSV into a win/loss statement, a 2026 IRS 90% gambling-loss-cap estimate and a Koinly-ready CSV. Files never leave the browser.",
+      "description": "Free client-side tool that converts a Stake or Stake.us bet archive (JSON, JSON.gz, ZIP), Rainbet CSV, or a Pikkit / DraftKings / FanDuel / BetMGM / PrizePicks / Underdog sportsbook CSV into a win/loss statement, a 2026 IRS 90% gambling-loss-cap and Standard Deduction vs Itemizing estimate, a platform breakdown, and a Koinly-ready CSV. Files never leave the browser.",
       "isAccessibleForFree": true,
       "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
       "featureList": [
         "Stake and Stake.us game archive import (JSON, JSON.gz, ZIP)",
         "Rainbet CSV and generic CSV column mapper",
+        "Pikkit, DraftKings, FanDuel, BetMGM, PrizePicks and Underdog CSV auto-detection with USD default",
+        "Pending, Void and Cancelled sportsbook bets excluded with a visible skipped count",
+        "Per-platform breakdown for IRS Publication 529 recordkeeping",
         "Session method and per-bet method",
         "2026 90% gambling loss cap estimate with 2025 comparison",
+        "2026 Standard Deduction vs Schedule A (Itemizing) comparison",
+        "2026 Form W-2G $2,000 reporting threshold note",
         "Koinly Universal CSV export",
         "Printable win/loss statement",
         "No account, no upload, no transaction limit"
@@ -252,18 +286,21 @@
         { "@type": "Question", "name": "Does it work with Stake.us sweepstakes play?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Gold Coin (GC) bets are play money and excluded by default, while Sweeps Cash (SC) bets are kept. GC can be included with a toggle." } },
         { "@type": "Question", "name": "Why are gross winnings lower with the session method?", "acceptedAnswer": { "@type": "Answer", "text": "Session netting treats a sit-down that ends down as a single loss instead of many individual winning bets. Per-bet counts every winning bet as winnings. The tool shows both and the difference between them." } },
         { "@type": "Question", "name": "Does the tool combine BTC and USDT totals?", "acceptedAnswer": { "@type": "Answer", "text": "No. Every calculation and export is grouped by calendar year and currency; different currencies are never summed together." } },
-        { "@type": "Question", "name": "Which Koinly tag values are used?", "acceptedAnswer": { "@type": "Answer", "text": "Wins are deposits tagged realized profit and losses are withdrawals tagged realized loss, matching Koinly's gambling guide. For tax-free jurisdictions a mode tags losses as lost and leaves wins untagged." } },
+        { "@type": "Question", "name": "Which Koinly tag values are used?", "acceptedAnswer": { "@type": "Answer", "text": "The Koinly Universal template uses realized gain as the CSV Tag value for realized P&L on both winning deposits and losing withdrawals. An optional tax-free mode tags losses as lost and leaves wins untagged." } },
+        { "@type": "Question", "name": "How are sportsbook and Pikkit CSVs handled?", "acceptedAnswer": { "@type": "Answer", "text": "Pikkit exports are auto-detected from headers such as time_placed, sportsbook, amount, to_win and status. DraftKings, FanDuel, BetMGM, PrizePicks and Underdog CSVs are detected from common stake, payout/profit, date, status and platform headers. Fiat sportsbook rows default to USD when no currency column exists. Won, Lost and Push bets are counted; Pending, Void and Cancelled bets are excluded with a visible skipped count. Unknown headers fall back to the manual column mapper." } },
+        { "@type": "Question", "name": "What is the difference between the standard deduction and itemizing for gambling losses in 2026?", "acceptedAnswer": { "@type": "Answer", "text": "With the standard deduction, gambling losses are not deductible and 100% of gross winnings is taxable gambling income on Schedule 1, Line 8b. When itemizing, deductible losses are min(90% of gross losses, gross winnings) under the 2026 rule on Schedule A, Line 16. Itemizing only beats the standard deduction when total itemized deductions exceed the standard deduction. Crypto figures must be converted to USD before comparison." } },
+        { "@type": "Question", "name": "What is the 2026 Form W-2G reporting threshold?", "acceptedAnswer": { "@type": "Answer", "text": "For 2026, the Form W-2G reporting threshold for non-slot wagers rose to $2,000, with the 300x wager rule for non-slot wagers. All gambling winnings remain taxable even when no W-2G is issued." } },
         { "@type": "Question", "name": "Is there a file size or bet limit?", "acceptedAnswer": { "@type": "Answer", "text": "No artificial limit. Files are parsed in the browser with Web Workers and native decompression; only device memory constrains size." } }
       ]
     },
     {
       "@type": "HowTo",
-      "name": "How to turn a Stake bet archive into a win/loss statement",
+      "name": "How to turn a casino or sportsbook export into a win/loss statement",
       "totalTime": "PT3M",
       "step": [
-        { "@type": "HowToStep", "name": "Download the Game Archive", "text": "In Stake or Stake.us open Transaction History, then Game Archive, pick the currency and date range, and download the JSON, JSON.gz or ZIP files." },
-        { "@type": "HowToStep", "name": "Drop the files into the tool", "text": "Drag all archive files onto the drop zone. Overlapping days are de-duplicated on bet ID." },
-        { "@type": "HowToStep", "name": "Review the ledger", "text": "Check gross winnings, gross losses, net P&L, and the 2025 versus 2026 deductible-loss comparison for each year and currency." },
+        { "@type": "HowToStep", "name": "Download your records", "text": "In Stake or Stake.us open Transaction History, then Game Archive, pick the currency and date range, and download the JSON, JSON.gz or ZIP files. For sportsbook or DFS records, export a CSV from Rainbet, Pikkit, DraftKings, FanDuel, BetMGM, PrizePicks or Underdog." },
+        { "@type": "HowToStep", "name": "Drop the files into the tool", "text": "Drag all archive or CSV files onto the drop zone. Overlapping days are de-duplicated on bet ID, Pending/Void/Cancelled rows are skipped with a visible count, and unknown CSV headers open the manual mapper." },
+        { "@type": "HowToStep", "name": "Review the ledger", "text": "Check the platform breakdown, gross winnings, gross losses, net P&L, the 2025 versus 2026 deductible-loss comparison, and the 2026 Standard Deduction versus Schedule A comparison for each year and currency." },
         { "@type": "HowToStep", "name": "Export", "text": "Print the win/loss statement, download the Koinly CSV or detailed CSV, or copy the plain-text summary for your preparer." }
       ]
     }
