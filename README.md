@@ -1,6 +1,10 @@
 # Casino Tax Ledger
 
-**Live tool (100% client-side, 0 bytes uploaded, no analytics):** https://cryptogambling.best/tools/casino-tax-ledger/
+**100% browser-local · 0 bytes uploaded · MIT** — a free crypto casino tax ledger that runs entirely inside your browser tab. No account, no server, no analytics.
+
+**Live tool:** https://cryptogambling.best/tools/casino-tax-ledger/ · **Source (MIT):** https://github.com/Kuldar-K/casino-tax-ledger · **▶ 90-second walkthrough:** https://www.youtube.com/watch?v=cn2t2OrGu5U
+
+[![Casino Tax Ledger — 90-second walkthrough (YouTube)](https://i.ytimg.com/vi/cn2t2OrGu5U/hqdefault.jpg)](https://www.youtube.com/watch?v=cn2t2OrGu5U)
 
 ![Casino Tax Ledger screenshot](docs/screenshot.png)
 
